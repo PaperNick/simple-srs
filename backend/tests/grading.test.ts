@@ -68,6 +68,18 @@ describe('gradeQuestion - meaning', () => {
   it('rejects stopwords on their own', () => {
     assert.equal(gradeQuestion(item, 'the', 'meaning').correct, false)
   })
+  it('grades meanings made entirely of stopwords (e.g. "To do")', () => {
+    const allStopwords = mkItem('하다', ['To do'], ['hada'])
+    assert.equal(gradeQuestion(allStopwords, 'to do', 'meaning').correct, true)
+    assert.equal(gradeQuestion(allStopwords, 'To do', 'meaning').correct, true)
+    assert.equal(gradeQuestion(allStopwords, 'TO DO', 'meaning').correct, true)
+    assert.equal(gradeQuestion(allStopwords, 'to go', 'meaning').correct, false)
+    assert.equal(gradeQuestion(allStopwords, 'the', 'meaning').correct, false)
+    assert.equal(
+      gradeQuestion(mkItem('이다', ['To be'], ['ida']), 'to be', 'meaning').correct,
+      true
+    )
+  })
   it('accepts a short core word from the meaning', () => {
     const r = gradeQuestion(mkItem('가다', ['To go'], ['gada']), 'go', 'meaning')
     assert.equal(r.correct, true)

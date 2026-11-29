@@ -206,7 +206,12 @@ function isMeaningMatch(meaning: string, answer: string): boolean {
   const meaningKey = contentWords(meaning).join(' ')
   const answerKey = contentWords(answer).join(' ')
 
-  if (!meaningKey || !answerKey) {
+  // Stopword-only meaning (e.g. "To do"): compare the full string instead
+  if (!meaningKey) {
+    return similar(normalize(meaning), normalize(answer))
+  }
+
+  if (!answerKey) {
     return false
   }
 
