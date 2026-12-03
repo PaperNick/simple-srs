@@ -154,13 +154,21 @@ async function get(pathname: string): Promise<{ status: number; body: any }> {
   return { status: res.status, body: await res.json() }
 }
 
-async function post(pathname: string, payload: unknown): Promise<{ status: number; body: any }> {
+async function send(
+  method: string,
+  pathname: string,
+  payload: unknown
+): Promise<{ status: number; body: any }> {
   const res = await fetch(BASE + pathname, {
-    method: 'POST',
+    method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
   })
   return { status: res.status, body: await res.json() }
+}
+
+async function post(pathname: string, payload: unknown): Promise<{ status: number; body: any }> {
+  return send('POST', pathname, payload)
 }
 
 describe('API - stats & datasets', () => {
@@ -402,5 +410,44 @@ describe('API - two-part review staging', () => {
     assert.equal(scheduled.status, 200)
     assert.equal(scheduled.body.item.srs_stage, 0)
     assert.equal(scheduled.body.item.stage_name, 'Apprentice I')
+  })
+})
+
+describe('API - SRS stage CRUD', () => {
+  it('reads, adds, updates, and deletes a stage', async () => {
+    const before = await get(`/api/datasets/${srsDataset.id}/srs`)
+    assert.equal(before.status, 200)
+    const count = before.body.stages.length
+
+    const created = await post(`/api/datasets/${srsDataset.id}/srs/stages`, {
+      name: 'Test Stage',
+      interval: '9h',
+      color: 'blue',
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.stages.length, count + 1)
+    const stage = created.body.stages[created.body.stages.length - 1]
+    assert.equal(stage.name, 'Test Stage')
+    assert.equal(stage.interval, 9 * 60 * 60 * 1000)
+
+    const updated = await send('PATCH', `/api/datasets/${srsDataset.id}/srs/stages/${stage.id}`, {
+      name: 'Renamed Stage',
+      interval: '10h',
+    })
+    assert.equal(updated.status, 200)
+    const renamed = updated.body.stages.find((entry: { id: number }) => entry.id === stage.id)
+    assert.equal(renamed.name, 'Renamed Stage')
+    assert.equal(renamed.interval, 10 * 60 * 60 * 1000)
+
+    const impact = await get(`/api/datasets/${srsDataset.id}/srs/stages/${stage.id}/impact`)
+    assert.equal(impact.status, 200)
+    assert.equal(impact.body.learning, 0)
+    assert.equal(impact.body.due, 0)
+
+    const deleted = await send('DELETE', `/api/datasets/${srsDataset.id}/srs/stages/${stage.id}`, {
+      removal: { action: 'reset-new' },
+    })
+    assert.equal(deleted.status, 200)
+    assert.equal(deleted.body.stages.length, count)
   })
 })

@@ -1,4 +1,14 @@
-import type { ItemType, QuestionType } from '../types'
+import type {
+  ItemType,
+  QuestionType,
+  ResolvedSrsConfig,
+  SrsSeedConfig,
+  SrsStageImpact,
+  SrsStageInput,
+  SrsStagePatch,
+  SrsStageRemoval,
+  SrsState,
+} from '../types'
 
 /**
  * A persisted item with its array fields already decoded.
@@ -15,7 +25,8 @@ export interface StoredItem {
   readings: string[]
   meanings: string[]
   audio: string | null
-  srs_stage: number
+  srs_state: SrsState
+  srs_stage_id: number | null
   available_at: number | null
   created_at: number
 }
@@ -31,7 +42,9 @@ export interface ReviewRecord {
   question_type: QuestionType
   input: string
   correct: boolean
-  srs_stage_after: number
+  srs_state_after: SrsState
+  srs_stage_id: number | null
+  srs_stage_name: string | null
   answered_at: number
 }
 
@@ -46,7 +59,7 @@ export interface ListOptions {
 }
 
 /** Fields a caller may change after an item exists. */
-export type ItemPatch = Partial<Pick<StoredItem, 'srs_stage' | 'available_at'>>
+export type ItemPatch = Partial<Pick<StoredItem, 'srs_state' | 'srs_stage_id' | 'available_at'>>
 
 /** One item update for a bulk write. */
 export interface ItemUpdate {
@@ -61,7 +74,7 @@ export interface DatasetStatistics {
   newCount: number
   burned: number
   due: number
-  stageCounts: number[]
+  stageCounts: Map<number, number>
 }
 
 /**
@@ -75,12 +88,9 @@ export interface Storage {
 
   countItems(dataset: string): Promise<number>
   listItems(dataset?: string, options?: ListOptions): Promise<StoredItem[]>
-  dueItems(dataset: string, now: number, burnedStage: number, limit: number): Promise<StoredItem[]>
+  dueItems(dataset: string, now: number, limit: number): Promise<StoredItem[]>
   newItems(dataset: string, limit: number): Promise<StoredItem[]>
-  datasetStatistics(
-    now: number,
-    burnedStages: ReadonlyMap<string, number>
-  ): Promise<DatasetStatistics[]>
+  datasetStatistics(now: number): Promise<DatasetStatistics[]>
   getItem(id: number): Promise<StoredItem | undefined>
   insertItem(item: NewItem): Promise<number>
   insertItems(items: NewItem[]): Promise<number>
@@ -88,6 +98,17 @@ export interface Storage {
   updateItem(id: number, patch: ItemPatch): Promise<void>
   updateItems(updates: ItemUpdate[]): Promise<void>
   deleteDataset(dataset: string): Promise<void>
+
+  getSrsConfig(dataset: string): Promise<ResolvedSrsConfig | null>
+  seedSrsConfig(dataset: string, seed: SrsSeedConfig): Promise<ResolvedSrsConfig>
+  createSrsStage(dataset: string, input: SrsStageInput): Promise<ResolvedSrsConfig>
+  updateSrsStage(dataset: string, stageId: number, patch: SrsStagePatch): Promise<ResolvedSrsConfig>
+  srsStageImpact(dataset: string, stageId: number, now: number): Promise<SrsStageImpact>
+  deleteSrsStage(
+    dataset: string,
+    stageId: number,
+    removal: SrsStageRemoval
+  ): Promise<ResolvedSrsConfig>
 
   insertReview(review: NewReview): Promise<void>
   listReviews(itemId?: number): Promise<ReviewRecord[]>

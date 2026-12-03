@@ -1,4 +1,5 @@
 import type { ItemUpdate } from '../../../shared/storage/types'
+import type { ResolvedSrsConfig } from '../../../shared/types'
 import * as dbc from '../../src/db'
 
 /*
@@ -167,8 +168,11 @@ async function main(): Promise<void> {
 
   // Resolve each card's database id and write its progress.
   const service = await dbc.open()
+  const stageIdsByDataset = new Map<string, Map<number, number>>()
   const idByKey = new Map<string, number>()
   for (const dataset of SYNCED_DATASETS) {
+    const config: ResolvedSrsConfig = await service.srsConfigFor(dataset)
+    stageIdsByDataset.set(dataset, new Map(config.stages.map(stage => [stage.position, stage.id])))
     for (const item of await service.practiceItems(dataset)) {
       idByKey.set(`${dataset}\u0000${item.characters}`, item.id)
     }
@@ -183,9 +187,23 @@ async function main(): Promise<void> {
       unmatched++
       continue
     }
+
+    const [dataset] = key.split('\u0000')
+    if (entry.stage === -1) {
+      updates.push({
+        id,
+        patch: { srs_state: 'new', srs_stage_id: null, available_at: null },
+      })
+      continue
+    }
+
+    const stageId = stageIdsByDataset.get(dataset)?.get(entry.stage)
     updates.push({
       id,
-      patch: { srs_stage: entry.stage, available_at: entry.availableAt },
+      patch:
+        stageId === undefined
+          ? { srs_state: 'burned', srs_stage_id: null, available_at: null }
+          : { srs_state: 'learning', srs_stage_id: stageId, available_at: entry.availableAt },
     })
   }
 

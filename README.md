@@ -137,21 +137,21 @@ Each entry carries the deck's metadata (name, language, mode, badge, description
 - `mode: "practice"` - endless grind, no SRS.
 - `mode: "srs"` - lessons + stage-based reviews, with per-stage stats.
 
-SRS datasets can override the app's default spaced repetition timing intervals with an optional `srs` block:
+SRS datasets can override the app's default spaced repetition timing intervals with an optional `srs` block. The block seeds the database on first load; stage edits made in the app are stored in SQLite or IndexedDB and take precedence afterwards:
 
 ```json
 "srs": {
   "stages": [
-    { "name": "Apprentice I", "interval": "1h", "category": "apprentice" },
-    { "name": "Apprentice II", "interval": "4h", "category": "apprentice" },
-    { "name": "Guru I", "interval": "2d", "category": "guru" }
+    { "name": "Apprentice I", "interval": "1h", "color": "purple" },
+    { "name": "Apprentice II", "interval": "4h", "color": "purple" },
+    { "name": "Guru I", "interval": "2d", "color": "gold" }
   ],
   "lapse": { "resetTo": 0, "delay": "10m" },
   "labels": { "new": "New", "burned": "Burned" }
 }
 ```
 
-If `srs` is omitted (or `stages` is empty), the app's default spaced repetition timing intervals are used. Each interval accepts `ms`, `s`, `m`, `h`, `d`, or `w`; `stages.length` is the burned stage and `-1` remains "new". `category` controls the dashboard colour and is optional.
+If `srs` is omitted (or `stages` is empty), the app's default spaced repetition timing intervals are used. Each interval accepts `ms`, `s`, `m`, `h`, `d`, or `w`. Items progress through the stages in order and are burned after the last one. API responses keep `srs_stage` as the display position (`-1` for new, `stages.length` for burned). `color` is optional and accepts `purple`, `blue`, `teal`, `green`, `gold`, `orange`, `red`, or `pink`. Deleting a stage requires choosing whether its cards move to another stage, burn, or reset to new.
 
 ### Decks
 

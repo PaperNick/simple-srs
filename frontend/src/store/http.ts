@@ -9,22 +9,37 @@ import type {
   ReviewAnswerResponse,
   ReviewScheduleResponse,
   ReviewStartResponse,
+  SrsConfigResponse,
+  SrsStageCreateRequest,
+  SrsStageDeleteRequest,
+  SrsStageImpactResponse,
+  SrsStageUpdateRequest,
 } from '@shared/types'
+
+/** Read the `{ error }` body the API sends, when present. */
+async function errorDetail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: unknown }
+    return typeof body.error === 'string' ? `: ${body.error}` : ''
+  } catch {
+    return ''
+  }
+}
 
 /** Perform a fetch and return the parsed JSON, throwing on a non-OK status. */
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, options)
   if (!response.ok) {
     const status = `${response.status} ${response.statusText}`.trim()
-    throw new Error(`Request failed: ${status} (${path})`)
+    throw new Error(`Request failed: ${status} (${path})${await errorDetail(response)}`)
   }
   return (await response.json()) as T
 }
 
-/** Build fetch options for a JSON POST request. */
-function postJson(body: unknown): RequestInit {
+/** Build fetch options for a JSON request. */
+function jsonRequest(method: string, body: unknown): RequestInit {
   return {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }
@@ -33,6 +48,12 @@ function postJson(body: unknown): RequestInit {
 /** Build a dataset-scoped query path. */
 function datasetPath(path: string, dataset: string): string {
   return `${path}?dataset=${encodeURIComponent(dataset)}`
+}
+
+/** Build a dataset/stage-scoped API path. */
+function stagePath(dataset: string, stageId?: number): string {
+  const base = `/api/datasets/${encodeURIComponent(dataset)}/srs`
+  return stageId === undefined ? base : `${base}/stages/${stageId}`
 }
 
 /** Server-mode Store for the Express API; the only module that knows `/api`. */
@@ -50,7 +71,10 @@ export class HttpStore implements Store {
   }
 
   completeLesson(itemIds: number[]): Promise<LessonCompleteResponse> {
-    return request<LessonCompleteResponse>('/api/lesson/complete', postJson({ item_ids: itemIds }))
+    return request<LessonCompleteResponse>(
+      '/api/lesson/complete',
+      jsonRequest('POST', { item_ids: itemIds })
+    )
   }
 
   startReview(dataset: string): Promise<ReviewStartResponse> {
@@ -65,14 +89,14 @@ export class HttpStore implements Store {
   ): Promise<ReviewAnswerResponse> {
     return request<ReviewAnswerResponse>(
       '/api/review/answer',
-      postJson({ item_id: itemId, input, question_type: questionType, recalled })
+      jsonRequest('POST', { item_id: itemId, input, question_type: questionType, recalled })
     )
   }
 
   reviewSchedule(itemId: number, correct: boolean): Promise<ReviewScheduleResponse> {
     return request<ReviewScheduleResponse>(
       '/api/review/schedule',
-      postJson({ item_id: itemId, correct })
+      jsonRequest('POST', { item_id: itemId, correct })
     )
   }
 
@@ -93,8 +117,36 @@ export class HttpStore implements Store {
   practiceAnswer(itemId: number, input: string): Promise<PracticeAnswerResponse> {
     return request<PracticeAnswerResponse>(
       '/api/practice/answer',
-      postJson({ item_id: itemId, input })
+      jsonRequest('POST', { item_id: itemId, input })
     )
+  }
+
+  getSrsConfig(dataset: string): Promise<SrsConfigResponse> {
+    return request<SrsConfigResponse>(stagePath(dataset))
+  }
+
+  addSrsStage(dataset: string, input: SrsStageCreateRequest): Promise<SrsConfigResponse> {
+    return request<SrsConfigResponse>(`${stagePath(dataset)}/stages`, jsonRequest('POST', input))
+  }
+
+  updateSrsStage(
+    dataset: string,
+    stageId: number,
+    input: SrsStageUpdateRequest
+  ): Promise<SrsConfigResponse> {
+    return request<SrsConfigResponse>(stagePath(dataset, stageId), jsonRequest('PATCH', input))
+  }
+
+  getSrsStageImpact(dataset: string, stageId: number): Promise<SrsStageImpactResponse> {
+    return request<SrsStageImpactResponse>(`${stagePath(dataset, stageId)}/impact`)
+  }
+
+  deleteSrsStage(
+    dataset: string,
+    stageId: number,
+    input: SrsStageDeleteRequest
+  ): Promise<SrsConfigResponse> {
+    return request<SrsConfigResponse>(stagePath(dataset, stageId), jsonRequest('DELETE', input))
   }
 }
 

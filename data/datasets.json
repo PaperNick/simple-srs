@@ -20,14 +20,14 @@
     "description": "Learn the most common Korean words. Spaced repetition with stages.",
     "srs": {
       "stages": [
-        { "name": "Apprentice I", "interval": "1h", "category": "apprentice" },
-        { "name": "Apprentice II", "interval": "4h", "category": "apprentice" },
-        { "name": "Apprentice III", "interval": "8h", "category": "apprentice" },
-        { "name": "Apprentice IV", "interval": "1d", "category": "apprentice" },
-        { "name": "Guru I", "interval": "2d", "category": "guru" },
-        { "name": "Guru II", "interval": "5d", "category": "guru" },
-        { "name": "Master", "interval": "10d", "category": "master" },
-        { "name": "Enlightened", "interval": "20d", "category": "master" }
+        { "name": "Apprentice I", "interval": "1h", "color": "purple" },
+        { "name": "Apprentice II", "interval": "4h", "color": "purple" },
+        { "name": "Apprentice III", "interval": "8h", "color": "purple" },
+        { "name": "Apprentice IV", "interval": "1d", "color": "purple" },
+        { "name": "Guru I", "interval": "2d", "color": "gold" },
+        { "name": "Guru II", "interval": "5d", "color": "gold" },
+        { "name": "Master", "interval": "10d", "color": "blue" },
+        { "name": "Enlightened", "interval": "20d", "color": "teal" }
       ],
       "lapse": { "resetTo": 0, "delay": "10m" },
       "labels": { "new": "New", "burned": "Burned" }

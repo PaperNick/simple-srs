@@ -1,48 +1,38 @@
 import type {
   DatasetSrsConfig,
+  ResolvedSrsConfig,
   ScheduleResult,
+  SrsSeedConfig,
+  SrsSeedStage,
   SrsStage,
-  SrsStageCategory,
+  SrsStageColor,
   SrsStageConfig,
+  SrsState,
 } from '../types'
-
-/**
- * Resolved SRS ladder used by the scheduler. `stages.length` is the burned
- * stage; `srs_stage === -1` means the item has not been learned yet.
- */
-export interface ResolvedSrsConfig {
-  readonly stages: readonly SrsStage[]
-  readonly lapse: {
-    readonly resetTo: number
-    readonly delay: number
-  }
-  readonly labels: {
-    readonly new: string
-    readonly burned: string
-  }
-}
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 const WEEK = 7 * DAY
 
-const DEFAULT_STAGES: readonly SrsStage[] = Object.freeze([
-  { name: 'Apprentice I', interval: 1 * HOUR, category: 'apprentice' },
-  { name: 'Apprentice II', interval: 4 * HOUR, category: 'apprentice' },
-  { name: 'Apprentice III', interval: 8 * HOUR, category: 'apprentice' },
-  { name: 'Apprentice IV', interval: 1 * DAY, category: 'apprentice' },
-  { name: 'Guru I', interval: 2 * DAY, category: 'guru' },
-  { name: 'Guru II', interval: 5 * DAY, category: 'guru' },
-  { name: 'Master', interval: 10 * DAY, category: 'master' },
-  { name: 'Enlightened', interval: 20 * DAY, category: 'master' },
+const DEFAULT_STAGES: readonly SrsSeedStage[] = Object.freeze([
+  { name: 'Apprentice I', interval: 1 * HOUR, color: 'purple' },
+  { name: 'Apprentice II', interval: 4 * HOUR, color: 'purple' },
+  { name: 'Apprentice III', interval: 8 * HOUR, color: 'purple' },
+  { name: 'Apprentice IV', interval: 1 * DAY, color: 'purple' },
+  { name: 'Guru I', interval: 2 * DAY, color: 'gold' },
+  { name: 'Guru II', interval: 5 * DAY, color: 'gold' },
+  { name: 'Master', interval: 10 * DAY, color: 'blue' },
+  { name: 'Enlightened', interval: 20 * DAY, color: 'teal' },
 ])
 
-/** Ladder used when a dataset omits `srs` or declares no stages. */
-export const DEFAULT_SRS_CONFIG: ResolvedSrsConfig = Object.freeze({
+/** Seed used when a dataset omits `srs` or declares no stages. */
+export const DEFAULT_SRS_SEED: SrsSeedConfig = Object.freeze({
   stages: DEFAULT_STAGES,
-  lapse: Object.freeze({ resetTo: 0, delay: 10 * MINUTE }),
-  labels: Object.freeze({ new: 'New', burned: 'Burned' }),
+  lapseResetPosition: 0,
+  lapseDelay: 10 * MINUTE,
+  newLabel: 'New',
+  burnedLabel: 'Burned',
 })
 
 type DurationUnit = 'ms' | 's' | 'm' | 'h' | 'd' | 'w'
@@ -58,11 +48,28 @@ const DURATION_UNITS: Record<DurationUnit, number> = {
 
 const DURATION_PATTERN = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)$/i
 
-const STAGE_CATEGORIES: ReadonlySet<string> = new Set<SrsStageCategory>([
-  'apprentice',
-  'guru',
-  'master',
-])
+const FORMAT_UNITS: ReadonlyArray<readonly [DurationUnit, number]> = [
+  ['w', WEEK],
+  ['d', DAY],
+  ['h', HOUR],
+  ['m', MINUTE],
+  ['s', 1000],
+  ['ms', 1],
+]
+
+/** Colours a stage may use; also the order shown in the stage editor. */
+export const SRS_STAGE_COLORS: readonly SrsStageColor[] = [
+  'purple',
+  'blue',
+  'teal',
+  'green',
+  'gold',
+  'orange',
+  'red',
+  'pink',
+]
+
+const STAGE_COLORS: ReadonlySet<string> = new Set(SRS_STAGE_COLORS)
 
 /** Parse a duration such as "10m", "4h", "1d" into milliseconds. */
 export function parseDuration(value: unknown): number {
@@ -79,20 +86,28 @@ export function parseDuration(value: unknown): number {
   return Math.round(duration)
 }
 
-/** Keep only known dashboard categories; ignore unknown values from JSON. */
-function parseCategory(value: unknown): SrsStageCategory | undefined {
-  return typeof value === 'string' && STAGE_CATEGORIES.has(value)
-    ? (value as SrsStageCategory)
-    : undefined
+/** Format milliseconds using the largest whole unit that fits. */
+export function formatDuration(value: number): string {
+  for (const [unit, size] of FORMAT_UNITS) {
+    if (value >= size && value % size === 0) {
+      return `${value / size}${unit}`
+    }
+  }
+  return `${value}ms`
 }
 
-/** Resolve one declared stage, filling in a safe name and validated category. */
-function resolveStage(stage: SrsStageConfig, index: number): SrsStage {
+/** Keep only predefined dashboard colours; ignore unknown values from JSON. */
+export function parseSrsColor(value: unknown): SrsStageColor | undefined {
+  return typeof value === 'string' && STAGE_COLORS.has(value) ? (value as SrsStageColor) : undefined
+}
+
+/** Resolve one declared stage, filling in a safe name and validated color. */
+function resolveSeedStage(stage: SrsStageConfig, index: number): SrsSeedStage {
   const name = typeof stage?.name === 'string' ? stage.name.trim() : ''
   return {
     name: name || `Stage ${index + 1}`,
     interval: parseDuration(stage?.interval),
-    category: parseCategory(stage?.category),
+    color: parseSrsColor(stage?.color),
   }
 }
 
@@ -101,76 +116,131 @@ function resolveLabel(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
-/** Resolve a dataset's optional SRS config, falling back to the built-in ladder. */
-export function resolveSrsConfig(config?: DatasetSrsConfig): ResolvedSrsConfig {
+/** Resolve a dataset's optional SRS seed config, falling back to the built-in ladder. */
+export function resolveSeedConfig(config?: DatasetSrsConfig): SrsSeedConfig {
   if (!config || !Array.isArray(config.stages) || config.stages.length === 0) {
-    return DEFAULT_SRS_CONFIG
+    return DEFAULT_SRS_SEED
   }
 
-  const stages = config.stages.map(resolveStage)
-  const resetTo = config.lapse?.resetTo ?? DEFAULT_SRS_CONFIG.lapse.resetTo
-  if (!Number.isInteger(resetTo) || resetTo < 0 || resetTo >= stages.length) {
-    throw new Error(`SRS lapse.resetTo must be between 0 and ${stages.length - 1}, got ${resetTo}`)
+  const stages = config.stages.map(resolveSeedStage)
+  const resetPosition = config.lapse?.resetTo ?? DEFAULT_SRS_SEED.lapseResetPosition
+  if (!Number.isInteger(resetPosition) || resetPosition < 0 || resetPosition >= stages.length) {
+    throw new Error(
+      `SRS lapse.resetTo must be between 0 and ${stages.length - 1}, got ${resetPosition}`
+    )
   }
 
   return {
     stages,
+    lapseResetPosition: resetPosition,
+    lapseDelay: parseDuration(config.lapse?.delay ?? '10m'),
+    newLabel: resolveLabel(config.labels?.new, DEFAULT_SRS_SEED.newLabel),
+    burnedLabel: resolveLabel(config.labels?.burned, DEFAULT_SRS_SEED.burnedLabel),
+  }
+}
+
+/** Runtime fallback for items that are not attached to a dataset. */
+export function defaultSrsConfig(dataset = ''): ResolvedSrsConfig {
+  return {
+    dataset,
+    stages: DEFAULT_STAGES.map((stage, index) => ({
+      id: -(index + 1),
+      position: index,
+      ...stage,
+    })),
     lapse: {
-      resetTo,
-      delay: parseDuration(config.lapse?.delay ?? '10m'),
+      resetTo: -(DEFAULT_SRS_SEED.lapseResetPosition + 1),
+      delay: DEFAULT_SRS_SEED.lapseDelay,
     },
     labels: {
-      new: resolveLabel(config.labels?.new, DEFAULT_SRS_CONFIG.labels.new),
-      burned: resolveLabel(config.labels?.burned, DEFAULT_SRS_CONFIG.labels.burned),
+      new: DEFAULT_SRS_SEED.newLabel,
+      burned: DEFAULT_SRS_SEED.burnedLabel,
     },
+    version: 0,
   }
 }
 
-/** The terminal stage number for a ladder. */
-export function burnedStage(config: ResolvedSrsConfig): number {
-  return config.stages.length
+/** Find a stage by its stable id, ignoring null ids from new/burned items. */
+function findStage(config: ResolvedSrsConfig, stageId: number | null): SrsStage | undefined {
+  return stageId === null ? undefined : config.stages.find(stage => stage.id === stageId)
 }
 
-/** Human-readable name for a stage number. */
-export function stageName(config: ResolvedSrsConfig, stage: number): string {
-  if (stage === -1) {
+/** Human-readable name for an item's current SRS state. */
+export function stageName(
+  config: ResolvedSrsConfig,
+  state: SrsState,
+  stageId: number | null
+): string {
+  if (state === 'new') {
     return config.labels.new
   }
-  if (stage === burnedStage(config)) {
+  if (state === 'burned') {
     return config.labels.burned
   }
-  return config.stages[stage]?.name ?? 'Unknown'
+  return findStage(config, stageId)?.name ?? 'Unknown'
+}
+
+/** Display position for an item's current SRS state. */
+export function stagePosition(
+  config: ResolvedSrsConfig,
+  state: SrsState,
+  stageId: number | null
+): number {
+  if (state === 'new') {
+    return -1
+  }
+  if (state === 'burned') {
+    return config.stages.length
+  }
+  return findStage(config, stageId)?.position ?? -1
+}
+
+/** Build the terminal (burned) schedule for a ladder. */
+function burnedSchedule(config: ResolvedSrsConfig): ScheduleResult {
+  return {
+    state: 'burned',
+    stageId: null,
+    stage: config.stages.length,
+    stageName: config.labels.burned,
+    availableAt: null,
+    burned: true,
+  }
+}
+
+/** Build the schedule for an item sitting on a learning stage. */
+function learningSchedule(stage: SrsStage, availableAt: number): ScheduleResult {
+  return {
+    state: 'learning',
+    stageId: stage.id,
+    stage: stage.position,
+    stageName: stage.name,
+    availableAt,
+    burned: false,
+  }
 }
 
 /**
  * Compute the next SRS state for an item after an answer. Pure: the caller is
- * responsible for persisting `stage` and `availableAt`.
+ * responsible for persisting the returned state and `availableAt`.
  */
 export function nextSchedule(
-  item: { srs_stage: number },
+  item: { srs_state: SrsState; srs_stage_id: number | null },
   correct: boolean,
-  config: ResolvedSrsConfig = DEFAULT_SRS_CONFIG,
+  config: ResolvedSrsConfig,
   now = Date.now()
 ): ScheduleResult {
-  const burned = burnedStage(config)
-  let stage: number
-  let availableAt: number | null
+  if (item.srs_state === 'burned') {
+    return burnedSchedule(config)
+  }
 
   if (!correct) {
-    stage = config.lapse.resetTo
-    availableAt = now + config.lapse.delay
-  } else if (item.srs_stage + 1 >= burned) {
-    stage = burned
-    availableAt = null
-  } else {
-    stage = item.srs_stage + 1
-    availableAt = now + config.stages[stage].interval
+    const resetStage = findStage(config, config.lapse.resetTo) ?? config.stages[0]
+    return resetStage
+      ? learningSchedule(resetStage, now + config.lapse.delay)
+      : burnedSchedule(config)
   }
 
-  return {
-    stage,
-    stageName: stageName(config, stage),
-    availableAt,
-    burned: stage === burned,
-  }
+  const currentIndex = config.stages.findIndex(stage => stage.id === item.srs_stage_id)
+  const next = currentIndex >= 0 ? config.stages[currentIndex + 1] : config.stages[0]
+  return next ? learningSchedule(next, now + next.interval) : burnedSchedule(config)
 }

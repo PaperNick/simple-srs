@@ -25,17 +25,21 @@ export type SessionMode = 'lesson' | 'review'
 /** The UI colour theme. */
 export type Theme = 'dark' | 'light' | 'system'
 
-/** Colour grouping for an SRS stage in the dashboard. */
-export type SrsStageCategory = 'apprentice' | 'guru' | 'master'
+/** Predefined colour for an SRS stage in the dashboard. */
+export type SrsStageColor =
+  'purple' | 'blue' | 'teal' | 'green' | 'gold' | 'orange' | 'red' | 'pink'
+
+/** Lifecycle state of an item in an SRS dataset. */
+export type SrsState = 'new' | 'learning' | 'burned'
 
 /** One stage as declared in a dataset's `srs.stages` array. */
 export interface SrsStageConfig {
   name: string
   interval: string
-  category?: SrsStageCategory
+  color?: SrsStageColor
 }
 
-/** Optional per-dataset SRS configuration; omitted datasets use the app default. */
+/** Optional per-dataset SRS configuration used to seed the database. */
 export interface DatasetSrsConfig {
   stages: SrsStageConfig[]
   lapse?: {
@@ -71,19 +75,77 @@ export interface DatasetItem {
   audio: string | null
 }
 
-/** One resolved rung of the SRS ladder; `interval` is milliseconds. */
+/** A persisted SRS stage with stable identity; `interval` is milliseconds. */
 export interface SrsStage {
+  id: number
+  position: number
   name: string
   interval: number
-  category?: SrsStageCategory
+  color?: SrsStageColor
+}
+
+/** One resolved stage used when seeding a dataset's SRS config. */
+export interface SrsSeedStage {
+  name: string
+  interval: number
+  color?: SrsStageColor
+}
+
+/** Seed data used the first time a dataset's SRS config is persisted. */
+export interface SrsSeedConfig {
+  stages: readonly SrsSeedStage[]
+  lapseResetPosition: number
+  lapseDelay: number
+  newLabel: string
+  burnedLabel: string
+}
+
+/** Patch for an existing stage; intervals are milliseconds. */
+export interface SrsStagePatch {
+  name?: string
+  interval?: number
+  color?: SrsStageColor | null
+}
+
+/** Input for a new stage appended to the end of a dataset's ladder. */
+export interface SrsStageInput {
+  name: string
+  interval: number
+  color?: SrsStageColor
+}
+
+/** A resolved dataset SRS configuration read from storage. */
+export interface ResolvedSrsConfig {
+  dataset: string
+  stages: SrsStage[]
+  lapse: {
+    resetTo: number | null
+    delay: number
+  }
+  labels: {
+    new: string
+    burned: string
+  }
+  version: number
+}
+
+/** How items in a deleted stage should be handled. */
+export type SrsStageRemoval =
+  { action: 'move'; targetStageId: number } | { action: 'burn' } | { action: 'reset-new' }
+
+/** Counts shown before deleting a stage. */
+export interface SrsStageImpact {
+  learning: number
+  due: number
 }
 
 /** A per-stage count in the dashboard breakdown. */
 export interface StageSummary {
+  id: number
   stage: number
   name: string
   count: number
-  category?: SrsStageCategory
+  color?: SrsStageColor
 }
 
 /** A dataset summary as returned by `/api/datasets` and `/api/stats`. */
@@ -121,6 +183,8 @@ export interface GradeResult {
 
 /** The SRS scheduling result produced after a review answer. */
 export interface ScheduleResult {
+  state: SrsState
+  stageId: number | null
   stage: number
   stageName: string
   availableAt: number | null

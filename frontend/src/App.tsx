@@ -4,6 +4,7 @@ import Dashboard from './components/Dashboard'
 import Session from './components/Session'
 import Practice from './components/Practice'
 import SettingsModal from './components/SettingsModal'
+import SrsStageEditor from './components/SrsStageEditor'
 import { store } from './store'
 import type { DatasetSummary, SessionMode, Theme } from '@shared/types'
 
@@ -53,6 +54,7 @@ export default function App() {
   const [currentDataset, setCurrentDataset] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [stageEditorDataset, setStageEditorDataset] = useState<string | null>(null)
   const [systemDark, setSystemDark] = useState<boolean>(prefersDark)
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = window.localStorage.getItem(THEME_KEY)
@@ -146,6 +148,7 @@ export default function App() {
             onPractice={openPractice}
             onLesson={dataset => openSession(dataset, 'lesson')}
             onReview={dataset => openSession(dataset, 'review')}
+            onEditStages={setStageEditorDataset}
           />
         )}
         {view === 'session' && (
@@ -187,6 +190,12 @@ export default function App() {
         onSetAutoplayReview={setAutoplayReview}
         onSetMarkCorrect={setMarkCorrect}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <SrsStageEditor
+        dataset={stageEditorDataset}
+        onClose={() => setStageEditorDataset(null)}
+        onSaved={refresh}
       />
     </div>
   )

@@ -2,7 +2,7 @@ import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
 import { open } from './db'
-import { grade, gradeCard, toCard, toReviewItem } from '../../shared/domain'
+import { grade, gradeCard, NotFoundError, toCard, toReviewItem } from '../../shared/domain'
 import { normalizeAfterId, normalizeLimit, normalizeOffset } from '../../shared/storage'
 import type { StoredItem } from '../../shared/storage/types'
 import type {
@@ -16,6 +16,9 @@ import type {
   ReviewAnswerResponse,
   ReviewScheduleResponse,
   ReviewStartResponse,
+  SrsStageCreateRequest,
+  SrsStageDeleteRequest,
+  SrsStageUpdateRequest,
   VocabAddResponse,
 } from '@shared/types'
 
@@ -184,13 +187,7 @@ app.post('/api/review/answer', async (req, res) => {
   }
   // A self-grade card is graded by the client's accept/reject decision.
   const result: GradeResult = gradeCard(item, body.input ?? '', question_type, body.recalled)
-  await service.recordReview(
-    item,
-    question_type,
-    String(body.input || ''),
-    result.correct,
-    item.srs_stage
-  )
+  await service.recordReview(item, question_type, String(body.input || ''), result.correct)
 
   const config = await service.srsConfigFor(item.dataset)
   const response: ReviewAnswerResponse = {
@@ -221,6 +218,103 @@ app.post('/api/review/schedule', async (req, res) => {
     item: toReviewItem(item, config, schedule),
   }
   res.json(response)
+})
+
+/** Read the required dataset id from the URL path. */
+function datasetParam(req: Request): string {
+  return String(req.params.dataset ?? '')
+}
+
+/** Parse a positive integer stage id from the URL. */
+function stageIdParam(req: Request): number | null {
+  const stageId = Number(req.params.stageId)
+  return Number.isInteger(stageId) && stageId > 0 ? stageId : null
+}
+
+/** Respond with a typed status for a domain error. */
+function sendError(res: Response, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error)
+  res.status(error instanceof NotFoundError ? 404 : 400).json({ error: message })
+}
+
+/** Read the dataset/stage ids shared by the stage routes, or respond with 400. */
+function stageParams(req: Request, res: Response): { dataset: string; stageId: number } | null {
+  const dataset = datasetParam(req)
+  const stageId = stageIdParam(req)
+  if (!dataset || stageId === null) {
+    res.status(400).json({ error: 'valid dataset and stageId are required' })
+    return null
+  }
+  return { dataset, stageId }
+}
+
+app.get('/api/datasets/:dataset/srs', async (req, res) => {
+  const dataset = datasetParam(req)
+  if (!dataset) {
+    res.status(400).json({ error: 'dataset is required' })
+    return
+  }
+  try {
+    res.json(await service.srsConfigFor(dataset))
+  } catch (error) {
+    sendError(res, error)
+  }
+})
+
+app.post('/api/datasets/:dataset/srs/stages', async (req, res) => {
+  const dataset = datasetParam(req)
+  if (!dataset) {
+    res.status(400).json({ error: 'dataset is required' })
+    return
+  }
+  const body = (req.body as SrsStageCreateRequest) || {}
+  try {
+    res.status(201).json(await service.addSrsStage(dataset, body))
+  } catch (error) {
+    sendError(res, error)
+  }
+})
+
+app.patch('/api/datasets/:dataset/srs/stages/:stageId', async (req, res) => {
+  const params = stageParams(req, res)
+  if (!params) {
+    return
+  }
+  const body = (req.body as SrsStageUpdateRequest) || {}
+  try {
+    res.json(await service.updateSrsStage(params.dataset, params.stageId, body))
+  } catch (error) {
+    sendError(res, error)
+  }
+})
+
+app.get('/api/datasets/:dataset/srs/stages/:stageId/impact', async (req, res) => {
+  const params = stageParams(req, res)
+  if (!params) {
+    return
+  }
+  try {
+    res.json(await service.srsStageImpact(params.dataset, params.stageId))
+  } catch (error) {
+    sendError(res, error)
+  }
+})
+
+app.delete('/api/datasets/:dataset/srs/stages/:stageId', async (req, res) => {
+  const params = stageParams(req, res)
+  if (!params) {
+    return
+  }
+  const body = (req.body as SrsStageDeleteRequest) || {}
+  if (!body.removal || typeof body.removal.action !== 'string') {
+    res.status(400).json({ error: 'removal is required' })
+    return
+  }
+  try {
+    res.json(await service.deleteSrsStage(params.dataset, params.stageId, body.removal))
+  } catch (error) {
+    sendError(res, error)
+  }
 })
 
 /** SPA fallback: serve the React bundle for any non-API GET (only if built). */

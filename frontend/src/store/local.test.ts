@@ -34,8 +34,8 @@ const CUSTOM: DatasetConfig = {
   type: 'vocabulary',
   srs: {
     stages: [
-      { name: 'Hangul 1', interval: '1h', category: 'apprentice' },
-      { name: 'Hangul 2', interval: '2h', category: 'guru' },
+      { name: 'Hangul 1', interval: '1h', color: 'purple' },
+      { name: 'Hangul 2', interval: '2h', color: 'gold' },
     ],
     labels: { burned: 'Done' },
   },
@@ -170,8 +170,8 @@ describe('LocalStore', () => {
     expect(datasets.find(dataset => dataset.id === CUSTOM.id)).toMatchObject({
       burned: 1,
       stages: [
-        { stage: 0, name: 'Hangul 1', count: 0, category: 'apprentice' },
-        { stage: 1, name: 'Hangul 2', count: 0, category: 'guru' },
+        { stage: 0, name: 'Hangul 1', count: 0, color: 'purple' },
+        { stage: 1, name: 'Hangul 2', count: 0, color: 'gold' },
       ],
     })
   })

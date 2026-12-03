@@ -5,6 +5,7 @@
  * in both environments.
  */
 export * from './cards'
+export * from './errors'
 export * from './grading'
 export * from './meanings'
 export * from './srs'

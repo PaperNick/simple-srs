@@ -12,6 +12,11 @@ import type {
   ReviewAnswerResponse,
   ReviewScheduleResponse,
   ReviewStartResponse,
+  SrsConfigResponse,
+  SrsStageCreateRequest,
+  SrsStageDeleteRequest,
+  SrsStageImpactResponse,
+  SrsStageUpdateRequest,
 } from '@shared/types'
 import { BundledDatasetSource } from '../datasets/bundled-source'
 import { IndexedDbStorage } from '../storage/indexeddb'
@@ -68,13 +73,7 @@ export class LocalStore implements Store {
     return this.withService(async service => {
       const item = await this.requireItem(service, itemId)
       const result = gradeCard(item, input, questionType, recalled)
-      await service.recordReview(
-        item,
-        questionType,
-        String(input || ''),
-        result.correct,
-        item.srs_stage
-      )
+      await service.recordReview(item, questionType, String(input || ''), result.correct)
       const config = await service.srsConfigFor(item.dataset)
       return {
         correct: result.correct,
@@ -109,6 +108,34 @@ export class LocalStore implements Store {
         ? { correct: false, accepted: result }
         : { correct: result.correct, accepted: result.accepted }
     })
+  }
+
+  getSrsConfig(dataset: string): Promise<SrsConfigResponse> {
+    return this.withService(service => service.srsConfigFor(dataset))
+  }
+
+  addSrsStage(dataset: string, input: SrsStageCreateRequest): Promise<SrsConfigResponse> {
+    return this.withService(service => service.addSrsStage(dataset, input))
+  }
+
+  updateSrsStage(
+    dataset: string,
+    stageId: number,
+    input: SrsStageUpdateRequest
+  ): Promise<SrsConfigResponse> {
+    return this.withService(service => service.updateSrsStage(dataset, stageId, input))
+  }
+
+  getSrsStageImpact(dataset: string, stageId: number): Promise<SrsStageImpactResponse> {
+    return this.withService(service => service.srsStageImpact(dataset, stageId))
+  }
+
+  deleteSrsStage(
+    dataset: string,
+    stageId: number,
+    input: SrsStageDeleteRequest
+  ): Promise<SrsConfigResponse> {
+    return this.withService(service => service.deleteSrsStage(dataset, stageId, input.removal))
   }
 
   /** Open/seeding happens once, on first use, and is shared by all callers. */

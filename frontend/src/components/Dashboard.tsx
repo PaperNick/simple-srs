@@ -1,4 +1,4 @@
-import { AlarmClock, BookOpen, PenLine, Sparkles } from 'lucide-react'
+import { AlarmClock, BookOpen, Pencil, PenLine, Sparkles } from 'lucide-react'
 import type { DatasetSummary, StageSummary } from '@shared/types'
 
 interface DashboardProps {
@@ -6,11 +6,12 @@ interface DashboardProps {
   onPractice: (id: string) => void
   onLesson: (id: string) => void
   onReview: (id: string) => void
+  onEditStages: (id: string) => void
 }
 
 /** Return the CSS class used to colour an SRS stage row. */
-function stageClass(category: StageSummary['category']): string {
-  return category ?? 'apprentice'
+function stageClass(color: StageSummary['color']): string {
+  return color ?? 'purple'
 }
 
 /**
@@ -18,7 +19,13 @@ function stageClass(category: StageSummary['category']): string {
  * datasets show only the practice UI; `srs` datasets automatically populate
  * the lesson/review UI with SRS stats and a stage breakdown.
  */
-export default function Dashboard({ datasets, onPractice, onLesson, onReview }: DashboardProps) {
+export default function Dashboard({
+  datasets,
+  onPractice,
+  onLesson,
+  onReview,
+  onEditStages,
+}: DashboardProps) {
   if (!datasets) {
     return (
       <div className="view">
@@ -115,10 +122,20 @@ export default function Dashboard({ datasets, onPractice, onLesson, onReview }: 
               </div>
 
               <div className="stage-card">
-                <h2>SRS Stages</h2>
+                <div className="stage-card-head">
+                  <h2>SRS Stages</h2>
+                  <button
+                    className="ghost-btn"
+                    onClick={() => onEditStages(dataset.id)}
+                    aria-label={`Edit SRS stages for ${dataset.name}`}
+                    title="Edit SRS stages"
+                  >
+                    <Pencil size={16} />
+                  </button>
+                </div>
                 <div className="stage-list">
                   {(dataset.stages ?? []).map(stage => (
-                    <div key={stage.stage} className={`stage-row ${stageClass(stage.category)}`}>
+                    <div key={stage.id} className={`stage-row ${stageClass(stage.color)}`}>
                       <span className="dot" />
                       <span className="name">{stage.name}</span>
                       <span className="cnt">{stage.count}</span>
