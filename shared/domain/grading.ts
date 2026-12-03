@@ -1,31 +1,23 @@
-import type { GradeResult, QuestionType } from '@shared/types'
+import type { GradeResult, QuestionType } from '../types'
 
 interface ReadingsItem {
-  readings?: string | null
+  readings?: string[] | null
 }
 
 interface MeaningsItem {
-  meanings?: string | null
+  meanings?: string[] | null
 }
 
 interface GradeItem extends ReadingsItem, MeaningsItem {}
 
-/** Parse an item's `readings` JSON column into an array of romanizations. */
+/** Return an item's stored readings, or an empty array when absent. */
 function parseReadings(item: ReadingsItem): string[] {
-  try {
-    return JSON.parse(item.readings || '[]') as string[]
-  } catch (_) {
-    return []
-  }
+  return Array.isArray(item.readings) ? item.readings : []
 }
 
-/** Parse an item's `meanings` JSON column into an array of meanings. */
+/** Return an item's stored meanings, or an empty array when absent. */
 function parseMeanings(item: MeaningsItem): string[] {
-  try {
-    return JSON.parse(item.meanings || '[]') as string[]
-  } catch (_) {
-    return []
-  }
+  return Array.isArray(item.meanings) ? item.meanings : []
 }
 
 /**
@@ -163,17 +155,16 @@ function gradeQuestion(
   input: string,
   questionType: 'meaning' | 'reading'
 ): GradeResult {
-  const answer = normalize(input)
-
   if (questionType === 'meaning') {
     const meanings = parseMeanings(item)
     const correct = meanings.some(meaning => isMeaningMatch(meaning, input))
     return { correct, accepted: meanings, expectedDisplay: meanings.join(', ') }
   }
 
+  const answer = normalize(input)
   const readings = parseReadings(item)
   const normalizedReadings = readings.map(normalize)
-  const correct = !!answer && normalizedReadings.some(reading => similar(reading, answer))
+  const correct = Boolean(answer) && normalizedReadings.some(reading => similar(reading, answer))
   return {
     correct,
     accepted: normalizedReadings,

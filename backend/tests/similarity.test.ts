@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { levenshtein, normalize, similar } from '../src/grading'
+import { levenshtein, normalize, similar } from '../../shared/domain/grading'
 
 describe('levenshtein', () => {
   it('is 0 for identical strings', () => {

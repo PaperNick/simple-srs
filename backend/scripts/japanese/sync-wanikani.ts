@@ -1,3 +1,4 @@
+import type { ItemUpdate } from '../../../shared/storage/types'
 import * as dbc from '../../src/db'
 
 /*
@@ -165,33 +166,33 @@ async function main(): Promise<void> {
   }
 
   // Resolve each card's database id and write its progress.
-  const db = dbc.open()
+  const service = await dbc.open()
   const idByKey = new Map<string, number>()
   for (const dataset of SYNCED_DATASETS) {
-    for (const item of dbc.practiceItems(db, dataset)) {
+    for (const item of await service.practiceItems(dataset)) {
       idByKey.set(`${dataset}\u0000${item.characters}`, item.id)
     }
   }
 
-  const update = db.prepare('UPDATE items SET srs_stage = ?, available_at = ? WHERE id = ?')
-  let updated = 0
+  const updates: ItemUpdate[] = []
   let unmatched = 0
 
-  const apply = db.transaction(() => {
-    for (const [key, entry] of progress) {
-      const id = idByKey.get(key)
-      if (id === undefined) {
-        unmatched++
-        continue
-      }
-      update.run(entry.stage, entry.availableAt, id)
-      updated++
+  for (const [key, entry] of progress) {
+    const id = idByKey.get(key)
+    if (id === undefined) {
+      unmatched++
+      continue
     }
-  })
-  apply()
-  db.close()
+    updates.push({
+      id,
+      patch: { srs_stage: entry.stage, available_at: entry.availableAt },
+    })
+  }
 
-  console.log(`Synced ${updated} items (${unresolved} unresolved, ${unmatched} unmatched).`)
+  await service.updateItems(updates)
+  await service.close()
+
+  console.log(`Synced ${updates.length} items (${unresolved} unresolved, ${unmatched} unmatched).`)
 }
 
 main().catch(error => {

@@ -1,12 +1,12 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { grade, gradeQuestion, normalize, parseMeanings } from '../src/grading'
-import { splitMeanings } from '../src/meanings'
+import { grade, gradeQuestion, normalize, parseMeanings } from '../../shared/domain/grading'
+import { splitMeanings } from '../../shared/domain/meanings'
 
 const mkItem = (characters: string, meanings: string[], readings: string[]) => ({
   characters,
-  meanings: JSON.stringify(meanings),
-  readings: JSON.stringify(readings),
+  meanings,
+  readings,
 })
 
 describe('grade (reading) - used by alphabet practice', () => {
@@ -96,14 +96,11 @@ describe('gradeQuestion - meaning', () => {
 })
 
 describe('parseMeanings', () => {
-  it('parses a JSON array of meanings', () => {
-    assert.deepEqual(parseMeanings({ meanings: '["A thing","an object"]' }), [
+  it('returns stored meanings', () => {
+    assert.deepEqual(parseMeanings({ meanings: ['A thing', 'an object'] }), [
       'A thing',
       'an object',
     ])
-  })
-  it('returns [] for invalid JSON', () => {
-    assert.deepEqual(parseMeanings({ meanings: 'not json[' }), [])
   })
   it('returns [] for missing/null meanings', () => {
     assert.deepEqual(parseMeanings({}), [])

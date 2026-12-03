@@ -87,35 +87,6 @@ export interface ReviewCard extends Card {
   question_type: QuestionType
 }
 
-/** The full item row as stored in SQLite (internal representation). */
-export interface ItemRow {
-  id: number
-  type: ItemType
-  dataset: string | null
-  level: number
-  characters: string
-  readings: string
-  meanings: string | null
-  audio: string | null
-  srs_stage: number
-  available_at: number | null
-  created_at: number
-}
-
-/** A row bound for a bulk insert (before the readings JSON is serialized). */
-export interface ItemSeedRow {
-  dataset: string
-  type: ItemType
-  level: number
-  characters: string
-  readings: string[]
-  meanings: string[]
-  audio: string | null
-  srs_stage: number
-  available_at: number | null
-  created_at: number
-}
-
 /** The result of grading a reading/meaning answer. */
 export interface GradeResult {
   correct: boolean

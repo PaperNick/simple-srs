@@ -1,13 +1,14 @@
 import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
-import * as dbc from './db'
-import { parseReadings, parseMeanings, grade, gradeCard } from './grading'
+import { open } from './db'
+import { grade, gradeCard } from '../../shared/domain/grading'
+import { BURNED_STAGE, stageName } from '../../shared/domain/srs'
+import type { StoredItem } from '../../shared/storage/types'
 import type {
   Card,
   DatasetsResponse,
   GradeResult,
-  ItemRow,
   ItemsResponse,
   LessonCompleteResponse,
   PracticeAnswerResponse,
@@ -18,7 +19,7 @@ import type {
   VocabAddResponse,
 } from '@shared/types'
 
-const db = dbc.open()
+const service = await open()
 const BACKEND_PORT = process.env.BACKEND_PORT || 3000
 const app = express()
 const QUESTION_TYPES: readonly QuestionType[] = ['reading', 'meaning', 'self-grade']
@@ -51,15 +52,15 @@ interface VocabAddBody {
   dataset?: string
 }
 
-/** Shape an item row into the public card metadata returned to the client. */
-function toCard(item: ItemRow): Card {
+/** Shape a stored item into the public card metadata returned to the client. */
+function toCard(item: StoredItem): Card {
   return {
     id: item.id,
     type: item.type,
     level: item.level,
     characters: item.characters,
-    readings: parseReadings(item),
-    meanings: parseMeanings(item),
+    readings: item.readings,
+    meanings: item.meanings,
     audio: item.audio || null,
   }
 }
@@ -78,9 +79,9 @@ function datasetFrom(req: Request, res: Response): string | null {
 }
 
 /** Look up the item referenced by a request body, responding with 404 when absent. */
-function findItemOr404(req: Request, res: Response): ItemRow | null {
+async function findItemOr404(req: Request, res: Response): Promise<StoredItem | null> {
   const { item_id } = (req.body as { item_id?: number }) || {}
-  const item = dbc.getItem(db, item_id ?? -1)
+  const item = await service.getItem(item_id ?? -1)
   if (item) {
     return item
   }
@@ -88,27 +89,27 @@ function findItemOr404(req: Request, res: Response): ItemRow | null {
   return null
 }
 
-app.get('/api/stats', (_req, res) => {
-  res.json(dbc.stats(db))
+app.get('/api/stats', async (_req, res) => {
+  res.json(await service.stats())
 })
 
-app.get('/api/datasets', (_req, res) => {
-  const body: DatasetsResponse = { datasets: dbc.datasets(db) }
+app.get('/api/datasets', async (_req, res) => {
+  const body: DatasetsResponse = { datasets: await service.datasets() }
   res.json(body)
 })
 
-app.get('/api/practice/items', (req, res) => {
+app.get('/api/practice/items', async (req, res) => {
   const dataset = datasetFrom(req, res)
   if (!dataset) {
     return
   }
-  const body: ItemsResponse = { items: dbc.practiceItems(db, dataset).map(toCard) }
+  const body: ItemsResponse = { items: (await service.practiceItems(dataset)).map(toCard) }
   res.json(body)
 })
 
 /** Grade a practice answer. Reuses the same normalizer but never touches SRS. */
-app.post('/api/practice/answer', (req, res) => {
-  const item = findItemOr404(req, res)
+app.post('/api/practice/answer', async (req, res) => {
+  const item = await findItemOr404(req, res)
   if (!item) {
     return
   }
@@ -121,33 +122,35 @@ app.post('/api/practice/answer', (req, res) => {
 })
 
 /** Add a single vocabulary item. Useful for testing before you supply the dataset. */
-app.post('/api/vocab', (req, res) => {
+app.post('/api/vocab', async (req, res) => {
   const { characters, meanings, readings, level, dataset } = (req.body as VocabAddBody) || {}
   if (!characters) {
-    return res.status(400).json({ error: 'characters required' })
+    res.status(400).json({ error: 'characters required' })
+    return
   }
   if (!dataset) {
-    return res.status(400).json({ error: 'dataset required' })
+    res.status(400).json({ error: 'dataset required' })
+    return
   }
-  const id = dbc.addVocab(db, { characters, meanings, readings, level, dataset })
-  const body: VocabAddResponse = { id, stats: dbc.stats(db) }
+  const id = await service.addVocab({ characters, meanings, readings, level, dataset })
+  const body: VocabAddResponse = { id, stats: await service.stats() }
   res.status(201).json(body)
 })
 
-app.get('/api/lesson/start', (req, res) => {
+app.get('/api/lesson/start', async (req, res) => {
   const dataset = datasetFrom(req, res)
   if (!dataset) {
     return
   }
-  const body: ItemsResponse = { items: dbc.newItems(db, 5, dataset).map(toCard) }
+  const body: ItemsResponse = { items: (await service.newItems(5, dataset)).map(toCard) }
   res.json(body)
 })
 
 /** Mark the given items as learned and schedule their first review immediately. */
-app.post('/api/lesson/complete', (req, res) => {
+app.post('/api/lesson/complete', async (req, res) => {
   const ids = ((req.body as { item_ids?: number[] }) || {}).item_ids || []
-  const learnedCount = dbc.learnItems(db, ids)
-  const body: LessonCompleteResponse = { learned: learnedCount, stats: dbc.stats(db) }
+  const learnedCount = await service.learnItems(ids)
+  const body: LessonCompleteResponse = { learned: learnedCount, stats: await service.stats() }
   res.json(body)
 })
 
@@ -156,12 +159,7 @@ function parseQuestionType(value: unknown): QuestionType | null {
   return QUESTION_TYPES.includes(value as QuestionType) ? (value as QuestionType) : null
 }
 
-/** Human-readable name for a stage number. */
-function stageName(stage: number): string {
-  return stage === dbc.BURNED_STAGE ? 'Burned' : dbc.STAGES[stage].name
-}
-
-app.get('/api/review/start', (req, res) => {
+app.get('/api/review/start', async (req, res) => {
   const limit = Math.min(parseInt(String(req.query.limit ?? ''), 10) || 20, 100)
   const dataset = datasetFrom(req, res)
   if (!dataset) {
@@ -169,26 +167,26 @@ app.get('/api/review/start', (req, res) => {
   }
   // Return the due items as cards. The client turns each card into its
   // reading/meaning steps and decides when the item has fully passed.
-  const due: Card[] = dbc.dueItems(db, limit, dataset).map(toCard)
+  const due: Card[] = (await service.dueItems(limit, dataset)).map(toCard)
   const body: ReviewStartResponse = { due }
   res.json(body)
 })
 
 /** Grade a single review answer for feedback. */
-app.post('/api/review/answer', (req, res) => {
-  const item = findItemOr404(req, res)
+app.post('/api/review/answer', async (req, res) => {
+  const item = await findItemOr404(req, res)
   if (!item) {
     return
   }
   const body = (req.body as ReviewAnswerBody) || {}
   const question_type = parseQuestionType(body.question_type)
   if (!question_type) {
-    return res.status(400).json({ error: 'invalid question_type' })
+    res.status(400).json({ error: 'invalid question_type' })
+    return
   }
   // A self-grade card is graded by the client's accept/reject decision.
   const result: GradeResult = gradeCard(item, body.input ?? '', question_type, body.recalled)
-  dbc.recordReview(
-    db,
+  await service.recordReview(
     item.id,
     question_type,
     String(body.input || ''),
@@ -203,7 +201,7 @@ app.post('/api/review/answer', (req, res) => {
       ...toCard(item),
       srs_stage: item.srs_stage,
       stage_name: stageName(item.srs_stage),
-      burned: item.srs_stage === dbc.BURNED_STAGE,
+      burned: item.srs_stage === BURNED_STAGE,
     },
   }
   res.json(response)
@@ -213,16 +211,17 @@ app.post('/api/review/answer', (req, res) => {
  * Apply the SRS schedule for an item once its review is decided: advance a stage
  * when every required question type was answered correctly, otherwise reset.
  */
-app.post('/api/review/schedule', (req, res) => {
-  const item = findItemOr404(req, res)
+app.post('/api/review/schedule', async (req, res) => {
+  const item = await findItemOr404(req, res)
   if (!item) {
     return
   }
   const { correct } = (req.body as ReviewScheduleBody) || {}
   if (typeof correct !== 'boolean') {
-    return res.status(400).json({ error: 'correct is required' })
+    res.status(400).json({ error: 'correct is required' })
+    return
   }
-  const schedule = dbc.scheduleAfterAnswer(db, item, correct)
+  const schedule = await service.scheduleAfterAnswer(item, correct)
   const response: ReviewScheduleResponse = {
     item: {
       ...toCard(item),
@@ -243,30 +242,34 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     if (err) {
       res
         .status(404)
-        .send('Client not built. Run `npm run build` in client/, or use the Vite dev server.')
+        .send('Client not built. Run `npm run build` in frontend/, or use the Vite dev server.')
     }
   })
 })
 
-const server = app.listen(BACKEND_PORT, () => {
-  const s = dbc.stats(db)
-  console.log(`Simple SRS running at http://localhost:${BACKEND_PORT}`)
-  for (const ds of s.datasets) {
-    const extra =
-      ds.mode === 'srs'
-        ? `${ds.new} new, ${ds.learning} learning, ${ds.due} due`
-        : `${ds.total} items`
-    console.log(`  ${ds.name}: ${extra}`)
+const server = app.listen(BACKEND_PORT, async () => {
+  try {
+    const stats = await service.stats()
+    console.log(`Simple SRS running at http://localhost:${BACKEND_PORT}`)
+    for (const ds of stats.datasets) {
+      const extra =
+        ds.mode === 'srs'
+          ? `${ds.new} new, ${ds.learning} learning, ${ds.due} due`
+          : `${ds.total} items`
+      console.log(`  ${ds.name}: ${extra}`)
+    }
+    console.log('Press Ctrl+C to stop.')
+  } catch (error) {
+    console.error('Failed to read startup stats:', error)
   }
-  console.log('Press Ctrl+C to stop.')
 })
 
 /** Tear the server and database down cleanly on SIGINT/SIGTERM. */
 function shutdown(signal: string) {
   console.log(`\n${signal} received - shutting down…`)
-  server.close(() => {
+  server.close(async () => {
     try {
-      db.close()
+      await service.close()
     } catch (_) {}
     console.log('Server stopped.')
     process.exit(0)

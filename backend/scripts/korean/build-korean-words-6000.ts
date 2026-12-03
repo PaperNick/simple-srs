@@ -4,7 +4,7 @@ import path from 'node:path'
 import AdmZip from 'adm-zip'
 import Database from 'better-sqlite3'
 import * as dbc from '../../src/db'
-import { splitMeanings } from '../../src/meanings'
+import { splitMeanings } from '../../../shared/domain/meanings'
 import type { DatasetConfig, DatasetItem } from '@shared/types'
 
 interface TopikEntry {
@@ -258,9 +258,9 @@ async function buildFromDeck(apkgPath: string): Promise<void> {
   console.log(`Registered '${WORDS_DATASET.id}' in ${DATASETS_JSON}`)
 
   // Write into the SQLite DB
-  const dataDb = dbc.open()
-  const count = dbc.replaceVocab(dataDb, cards, DATASET_ID)
-  dataDb.close()
+  const service = await dbc.open()
+  const count = await service.replaceVocab(cards, DATASET_ID)
+  await service.close()
   console.log(`Replaced ${count} vocabulary items in the DB.`)
 
   console.log('\nDone. Restart the backend to serve the new words.')

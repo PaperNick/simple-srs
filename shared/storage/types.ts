@@ -1,0 +1,70 @@
+import type { ItemType, QuestionType } from '../types'
+
+/**
+ * A persisted item with its array fields already decoded.
+ *
+ * This is the shape storage adapters expose; no storage-specific serialized
+ * representation leaks through the port.
+ */
+export interface StoredItem {
+  id: number
+  dataset: string | null
+  type: ItemType
+  level: number
+  characters: string
+  readings: string[]
+  meanings: string[]
+  audio: string | null
+  srs_stage: number
+  available_at: number | null
+  created_at: number
+}
+
+/** An item before it has been assigned an internal id. */
+export type NewItem = Omit<StoredItem, 'id'>
+
+/** A persisted review answer. */
+export interface ReviewRecord {
+  id: number
+  item_id: number
+  question_type: QuestionType
+  input: string
+  correct: boolean
+  srs_stage_after: number
+  answered_at: number
+}
+
+/** A review before it has been assigned an internal id. */
+export type NewReview = Omit<ReviewRecord, 'id'>
+
+/** Fields a caller may change after an item exists. */
+export type ItemPatch = Partial<Pick<StoredItem, 'srs_stage' | 'available_at'>>
+
+/** One item update for a bulk write. */
+export interface ItemUpdate {
+  id: number
+  patch: ItemPatch
+}
+
+/**
+ * Persistence port for items and reviews.
+ *
+ * Methods are async so callers do not depend on how an adapter executes.
+ */
+export interface Storage {
+  init(): Promise<void>
+  close(): Promise<void>
+
+  countItems(dataset: string): Promise<number>
+  listItems(dataset?: string): Promise<StoredItem[]>
+  getItem(id: number): Promise<StoredItem | undefined>
+  insertItem(item: NewItem): Promise<number>
+  insertItems(items: NewItem[]): Promise<number>
+  updateItem(id: number, patch: ItemPatch): Promise<void>
+  updateItems(updates: ItemUpdate[]): Promise<void>
+  deleteDataset(dataset: string): Promise<void>
+
+  insertReview(review: NewReview): Promise<void>
+  listReviews(itemId?: number): Promise<ReviewRecord[]>
+  clear(): Promise<void>
+}
