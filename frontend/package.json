@@ -5,10 +5,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "vite",
-    "dev": "vite",
-    "build": "vite build",
+    "start": "npm run dev",
+    "dev": "node scripts/bundle-content.mjs && vite",
+    "dev:web": "npm run bundle:content && vite --mode web",
+    "dev:server": "vite --mode server",
+    "bundle:content": "node scripts/bundle-content.mjs --force",
+    "build": "node scripts/bundle-content.mjs production && vite build",
+    "build:web": "npm run bundle:content && vite build --mode web",
+    "build:server": "vite build --mode server",
     "preview": "vite preview",
+    "preview:web": "vite preview --mode web",
+    "preview:server": "vite preview --mode server",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -22,6 +29,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.2.8",
     "typescript": "^7.0.2",
     "vite": "^6.0.7",
     "vitest": "^5.1.2"

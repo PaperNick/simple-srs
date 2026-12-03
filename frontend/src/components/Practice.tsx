@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Check, Flame, X } from 'lucide-react'
-import { getPracticeItems, practiceAnswer } from '../api'
+import { store } from '../store'
 import { playItemAudio, useAutoplay } from '../audio'
 import { formatAccuracy, formatDuration } from '../format'
-import { shuffle } from '../shuffle'
+import { usePracticeQueue } from '../hooks/usePracticeQueue'
 import { SHORTCUTS, isShortcut } from '../shortcuts'
 import AnswerInput from './AnswerInput'
 import { ItemDetails } from './LessonCard'
@@ -14,7 +14,6 @@ import SelfGradeHints from './SelfGradeHints'
 import SessionSummary from './SessionSummary'
 import type { SummaryStat } from './SessionSummary'
 import ShortcutHints from './ShortcutHints'
-import type { Card } from '@shared/types'
 
 interface Tally {
   answered: number
@@ -33,13 +32,8 @@ interface PracticeProps {
 
 /** Endless practice session: grade cards until the user stops. */
 export default function Practice({ dataset, autoplay, markCorrect, onStop }: PracticeProps) {
-  const allRef = useRef<Card[]>([])
-  const sequenceRef = useRef<Card[]>([])
-  const positionRef = useRef(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  const startedAtRef = useRef(0)
 
-  const [current, setCurrent] = useState<Card | null>(null)
   const [phase, setPhase] = useState<'input' | 'result'>('input')
   const [result, setResult] = useState<{ correct: boolean; revealed?: boolean } | null>(null)
   const [value, setValue] = useState('')
@@ -52,39 +46,15 @@ export default function Practice({ dataset, autoplay, markCorrect, onStop }: Pra
     best: 0,
   })
 
-  const advance = useCallback(() => {
-    positionRef.current += 1
-    if (positionRef.current >= sequenceRef.current.length) {
-      sequenceRef.current = sequenceRef.current.concat(shuffle(allRef.current))
-    }
-    setCurrent(sequenceRef.current[positionRef.current])
-    setPhase('input')
-    setResult(null)
-    setValue('')
-  }, [])
+  const { current, startedAt, advance: advanceQueue, requeue } = usePracticeQueue(dataset, onStop)
 
-  useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      try {
-        const { items } = await getPracticeItems(dataset)
-        if (cancelled) {
-          return
-        }
-        allRef.current = items
-        sequenceRef.current = shuffle(items)
-        positionRef.current = 0
-        startedAtRef.current = Date.now()
-        setCurrent(sequenceRef.current[0])
-      } catch (_) {
-        onStop()
-      }
+  const advance = useCallback(async () => {
+    if (await advanceQueue()) {
+      setPhase('input')
+      setResult(null)
+      setValue('')
     }
-    load()
-    return () => {
-      cancelled = true
-    }
-  }, [onStop, dataset])
+  }, [advanceQueue])
 
   useEffect(() => {
     if (!summary && phase === 'input' && inputRef.current) {
@@ -121,12 +91,6 @@ export default function Practice({ dataset, autoplay, markCorrect, onStop }: Pra
     })
   }
 
-  // Bring a card back a few steps later so misses and reveals get repeated.
-  const requeue = (card: Card, offset: number) => {
-    const insertAt = Math.min(positionRef.current + offset, sequenceRef.current.length)
-    sequenceRef.current.splice(insertAt, 0, card)
-  }
-
   const submit = async () => {
     const card = current
     const input = value.trim()
@@ -140,9 +104,9 @@ export default function Practice({ dataset, autoplay, markCorrect, onStop }: Pra
 
     let correct = false
     try {
-      const response = await practiceAnswer(card.id, input)
+      const response = await store.practiceAnswer(card.id, input)
       correct = response.correct
-    } catch (_) {
+    } catch {
       /* Treat a failed request as a miss. */
     }
 
@@ -245,7 +209,7 @@ export default function Practice({ dataset, autoplay, markCorrect, onStop }: Pra
       { label: 'Missed', value: tally.wrong },
       { label: 'Accuracy', value: formatAccuracy(tally.correct, tally.answered) },
       { label: 'Best streak', value: tally.best },
-      { label: 'Time', value: formatDuration(Date.now() - startedAtRef.current) },
+      { label: 'Time', value: formatDuration(Date.now() - startedAt) },
     ]
     return <SessionSummary mode="practice" stats={stats} onDashboard={onStop} />
   }

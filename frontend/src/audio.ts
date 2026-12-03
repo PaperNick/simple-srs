@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { Card } from '@shared/types'
+import { resolveAssetUrl } from './url'
 
 /** Unified audio access: each item carries its own `audio` path. */
 let audioElement: HTMLAudioElement | null = null
@@ -9,15 +10,11 @@ export function itemAudioSrc(item: Card | null): string | null {
   if (!item) {
     return null
   }
-  return item.audio || null
+  return resolveAssetUrl(item.audio)
 }
 
-/**
- * Try to play an item's audio, returning whether playback was started. A single
- * hidden <audio> element is reused so the browser actually loads the file.
- */
-export function playItemAudio(item: Card | null): boolean {
-  const source = itemAudioSrc(item)
+/** Play an already-resolved source through the shared <audio> element. */
+function playSource(source: string | null): boolean {
   if (!source) {
     return false
   }
@@ -30,15 +27,26 @@ export function playItemAudio(item: Card | null): boolean {
   }
 
   audioElement.src = source
-  audioElement.play().catch(() => {})
+  void audioElement.play().catch(() => {})
   return true
+}
+
+/**
+ * Try to play an item's audio, returning whether playback was started. A single
+ * hidden <audio> element is reused so the browser actually loads the file.
+ */
+export function playItemAudio(item: Card | null): boolean {
+  return playSource(itemAudioSrc(item))
 }
 
 /** Play an item's audio whenever `enabled` flips true (used for auto-play). */
 export function useAutoplay(item: Card | null, enabled: boolean): void {
+  // Depend on the resolved URL so rebuilt card objects do not replay audio.
+  const source = itemAudioSrc(item)
+
   useEffect(() => {
-    if (enabled) {
-      playItemAudio(item)
+    if (enabled && source) {
+      playSource(source)
     }
-  }, [item, enabled])
+  }, [enabled, source])
 }
