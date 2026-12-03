@@ -32,10 +32,11 @@ const DATASET_INDEX = 'dataset'
 const DATASET_ID_INDEX = 'dataset_id'
 const DATASET_STATE_AVAILABLE_INDEX = 'dataset_state_available'
 const DATASET_STATE_LEVEL_INDEX = 'dataset_state_level'
-const DATASET_STAGE_LEVEL_INDEX = 'dataset_stage_level'
+const DATASET_STAGE_AVAILABLE_INDEX = 'dataset_stage_available'
 const DATASET_STAGE_INDEX = 'dataset_stage'
 const DATASET_POSITION_INDEX = 'dataset_position'
 const REVIEW_ITEM_INDEX = 'item_id'
+const REVIEW_STAGE_INDEX = 'srs_stage_id'
 
 /** Item reads issued per batch during bulk updates. */
 const UPDATE_READ_BATCH = 200
@@ -101,30 +102,6 @@ function collectCursor<T>(
   })
 }
 
-/** Visit every key from an index cursor without cloning full records. */
-function forEachCursorKey(
-  request: IDBRequest<IDBCursor | null>,
-  visit: (key: IDBValidKey) => void
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB cursor failed'))
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (!cursor) {
-        resolve()
-        return
-      }
-      try {
-        visit(cursor.key)
-      } catch (error) {
-        reject(error)
-        return
-      }
-      cursor.continue()
-    }
-  })
-}
-
 /** Apply a mutation to every value reached by a cursor. */
 function mutateCursor<T>(
   request: IDBRequest<IDBCursorWithValue | null>,
@@ -181,6 +158,16 @@ function newItemRow(item: NewItem): Omit<StoredItem, 'id'> {
     srs_stage_id: item.srs_stage_id ?? null,
     available_at: item.available_at ?? null,
     created_at: item.created_at,
+  }
+}
+
+/** Clear an item's schedule and put it into a non-learning state. */
+function clearItemSchedule(item: StoredItem, state: 'new' | 'burned'): StoredItem {
+  return {
+    ...item,
+    srs_state: state,
+    srs_stage_id: null,
+    available_at: null,
   }
 }
 
@@ -254,9 +241,11 @@ export class IndexedDbStorage implements Storage {
   }
 
   async countItems(dataset: string): Promise<number> {
-    return this.withTransaction('readonly', ITEMS, transaction =>
-      requestDone(transaction.objectStore(ITEMS).index(DATASET_INDEX).count(dataset))
-    )
+    return this.withTransaction('readonly', ITEMS, transaction => {
+      const store = transaction.objectStore(ITEMS)
+      const datasetIndex = store.index(DATASET_INDEX)
+      return requestDone(datasetIndex.count(dataset))
+    })
   }
 
   async listItems(dataset?: string, options?: ListOptions): Promise<StoredItem[]> {
@@ -276,23 +265,22 @@ export class IndexedDbStorage implements Storage {
             limit ?? Number.POSITIVE_INFINITY
           )
         }
-        return collectCursor<StoredItem>(
-          store
-            .index(DATASET_ID_INDEX)
-            .openCursor(
-              IDBKeyRange.bound([dataset, afterId], [dataset, Number.POSITIVE_INFINITY], true)
-            ),
-          limit ?? Number.POSITIVE_INFINITY
+        const index = store.index(DATASET_ID_INDEX)
+        const range = IDBKeyRange.bound(
+          [dataset, afterId],
+          [dataset, Number.POSITIVE_INFINITY],
+          true
         )
+        return collectCursor<StoredItem>(index.openCursor(range), limit ?? Number.POSITIVE_INFINITY)
       })
     }
 
     if (offset === 0 && limit === undefined) {
       const rows = await this.withTransaction('readonly', ITEMS, transaction => {
         const store = transaction.objectStore(ITEMS)
-        return requestDone(
+        const request =
           dataset === undefined ? store.getAll() : store.index(DATASET_INDEX).getAll(dataset)
-        )
+        return requestDone(request)
       })
       // getAll returns primary-key order (id); no sort needed.
       return rows as StoredItem[]
@@ -301,8 +289,9 @@ export class IndexedDbStorage implements Storage {
     return this.withTransaction('readonly', ITEMS, transaction => {
       const store = transaction.objectStore(ITEMS)
       const source = dataset === undefined ? store : store.index(DATASET_INDEX)
+      const query = dataset === undefined ? undefined : IDBKeyRange.only(dataset)
       return collectCursor<StoredItem>(
-        source.openCursor(),
+        source.openCursor(query),
         limit ?? Number.POSITIVE_INFINITY,
         () => true,
         offset
@@ -357,102 +346,108 @@ export class IndexedDbStorage implements Storage {
   }
 
   async datasetStatistics(now: number): Promise<DatasetStatistics[]> {
-    const byDataset = new Map<string, DatasetStatistics>()
-    const entry = (dataset: string): DatasetStatistics => {
-      let found = byDataset.get(dataset)
-      if (!found) {
-        found = {
-          dataset,
-          total: 0,
-          newCount: 0,
-          burned: 0,
-          due: 0,
-          stageCounts: new Map(),
+    return this.withTransaction('readonly', ITEMS, transaction =>
+      this.readDatasetStatistics(transaction, now)
+    )
+  }
+
+  /**
+   * One read transaction: find the datasets, count state buckets natively, and
+   * group the learning items by stage.
+   */
+  private readDatasetStatistics(
+    transaction: IDBTransaction,
+    now: number
+  ): Promise<DatasetStatistics[]> {
+    const store = transaction.objectStore(ITEMS)
+    const datasetIndex = store.index(DATASET_INDEX)
+
+    return new Promise((resolve, reject) => {
+      const datasets: string[] = []
+      const cursorRequest = datasetIndex.openKeyCursor(null, 'nextunique')
+      cursorRequest.onerror = () =>
+        reject(cursorRequest.error ?? new Error('IndexedDB cursor failed'))
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result
+        if (cursor) {
+          if (typeof cursor.key === 'string') {
+            datasets.push(cursor.key)
+          }
+          cursor.continue()
+          return
         }
-        byDataset.set(dataset, found)
+
+        const reads = datasets.map(dataset => this.readDatasetStats(store, dataset, now))
+        Promise.all(reads).then(resolve, reject)
       }
-      return found
-    }
-
-    // Key-only scan: totals, new, and burned without cloning every item.
-    await this.withTransaction('readonly', ITEMS, transaction =>
-      forEachCursorKey(
-        transaction.objectStore(ITEMS).index(DATASET_STATE_LEVEL_INDEX).openKeyCursor(),
-        key => {
-          if (!Array.isArray(key)) {
-            return
-          }
-          const [dataset, state] = key
-          if (typeof dataset !== 'string' || typeof state !== 'string') {
-            return
-          }
-          const row = entry(dataset)
-          row.total += 1
-          if (state === 'new') {
-            row.newCount += 1
-          } else if (state === 'burned') {
-            row.burned += 1
-          }
-        }
-      )
-    )
-
-    // Learning items always have a non-null stage id, so this index is enough
-    // to group them by stage.
-    await this.withTransaction('readonly', ITEMS, transaction =>
-      forEachCursorKey(
-        transaction.objectStore(ITEMS).index(DATASET_STAGE_LEVEL_INDEX).openKeyCursor(),
-        key => {
-          if (!Array.isArray(key)) {
-            return
-          }
-          const [dataset, stageId] = key
-          if (typeof dataset !== 'string' || typeof stageId !== 'number') {
-            return
-          }
-          const row = entry(dataset)
-          row.stageCounts.set(stageId, (row.stageCounts.get(stageId) ?? 0) + 1)
-        }
-      )
-    )
-
-    const entries = [...byDataset.values()]
-    if (entries.length === 0) {
-      return []
-    }
-
-    // Due count is time-dependent, so query the state/available index per dataset.
-    await this.withTransaction('readonly', ITEMS, async transaction => {
-      const dueIndex = transaction.objectStore(ITEMS).index(DATASET_STATE_AVAILABLE_INDEX)
-      const dueCounts = entries.map(row =>
-        requestDone(
-          dueIndex.count(
-            IDBKeyRange.bound(
-              [row.dataset, 'learning', Number.NEGATIVE_INFINITY],
-              [row.dataset, 'learning', now]
-            )
-          )
-        )
-      )
-      const counts = await Promise.all(dueCounts)
-      entries.forEach((row, index) => {
-        row.due = counts[index]
-      })
     })
+  }
 
-    return entries
+  /** Count one dataset's state buckets and stage totals. */
+  private async readDatasetStats(
+    store: IDBObjectStore,
+    dataset: string,
+    now: number
+  ): Promise<DatasetStatistics> {
+    const stateLevel = store.index(DATASET_STATE_LEVEL_INDEX)
+    const stateAvailable = store.index(DATASET_STATE_AVAILABLE_INDEX)
+    const stageIndex = store.index(DATASET_STAGE_INDEX)
+
+    const newRange = IDBKeyRange.bound(
+      [dataset, 'new', Number.NEGATIVE_INFINITY],
+      [dataset, 'new', Number.POSITIVE_INFINITY]
+    )
+    const burnedRange = IDBKeyRange.bound(
+      [dataset, 'burned', Number.NEGATIVE_INFINITY],
+      [dataset, 'burned', Number.POSITIVE_INFINITY]
+    )
+    const dueRange = IDBKeyRange.bound(
+      [dataset, 'learning', Number.NEGATIVE_INFINITY],
+      [dataset, 'learning', now]
+    )
+    const stageRange = IDBKeyRange.bound(
+      [dataset, Number.NEGATIVE_INFINITY],
+      [dataset, Number.POSITIVE_INFINITY]
+    )
+
+    const newCountRequest = stateLevel.count(newRange)
+    const burnedRequest = stateLevel.count(burnedRange)
+    const dueRequest = stateAvailable.count(dueRange)
+    const stageItemsRequest = stageIndex.getAll(stageRange) as IDBRequest<StoredItem[]>
+
+    const [newCount, burned, due, stageItems] = await Promise.all([
+      requestDone(newCountRequest),
+      requestDone(burnedRequest),
+      requestDone(dueRequest),
+      requestDone(stageItemsRequest),
+    ])
+
+    const stageCounts = new Map<number, number>()
+    for (const item of stageItems) {
+      const stageId = item.srs_stage_id
+      if (typeof stageId !== 'number') {
+        continue
+      }
+      const current = stageCounts.get(stageId) ?? 0
+      stageCounts.set(stageId, current + 1)
+    }
+
+    const total = newCount + burned + stageItems.length
+    return { dataset, total, newCount, burned, due, stageCounts }
   }
 
   async getItem(id: number): Promise<StoredItem | undefined> {
-    const row = await this.withTransaction('readonly', ITEMS, transaction =>
-      requestDone(transaction.objectStore(ITEMS).get(id))
-    )
+    const row = await this.withTransaction('readonly', ITEMS, transaction => {
+      const store = transaction.objectStore(ITEMS)
+      return requestDone(store.get(id))
+    })
     return row as StoredItem | undefined
   }
 
   async insertItem(item: NewItem): Promise<number> {
     return this.withTransaction('readwrite', ITEMS, async transaction => {
-      const key = await requestDone(transaction.objectStore(ITEMS).add(newItemRow(item)))
+      const store = transaction.objectStore(ITEMS)
+      const key = await requestDone(store.add(newItemRow(item)))
       return Number(key)
     })
   }
@@ -528,9 +523,8 @@ export class IndexedDbStorage implements Storage {
       const store = transaction.objectStore(ITEMS)
       for (let start = 0; start < entries.length; start += UPDATE_READ_BATCH) {
         const batch = entries.slice(start, start + UPDATE_READ_BATCH)
-        const rows = (await Promise.all(batch.map(([id]) => requestDone(store.get(id))))) as (
-          StoredItem | undefined
-        )[]
+        const requests = batch.map(([id]) => requestDone(store.get(id)))
+        const rows = (await Promise.all(requests)) as (StoredItem | undefined)[]
 
         for (let index = 0; index < batch.length; index++) {
           const item = rows[index]
@@ -648,19 +642,23 @@ export class IndexedDbStorage implements Storage {
   }
 
   async srsStageImpact(dataset: string, stageId: number, now: number): Promise<SrsStageImpact> {
-    const items = await this.withTransaction('readonly', ITEMS, transaction =>
-      requestDone(
-        transaction
-          .objectStore(ITEMS)
-          .index(DATASET_STAGE_INDEX)
-          .getAll(IDBKeyRange.bound([dataset, stageId], [dataset, stageId]))
+    return this.withTransaction('readonly', ITEMS, async transaction => {
+      const store = transaction.objectStore(ITEMS)
+      const stageRange = IDBKeyRange.bound([dataset, stageId], [dataset, stageId])
+      const dueRange = IDBKeyRange.bound(
+        [dataset, stageId, Number.NEGATIVE_INFINITY],
+        [dataset, stageId, now]
       )
-    )
-    const learning = (items as StoredItem[]).filter(item => item.srs_state === 'learning')
-    return {
-      learning: learning.length,
-      due: learning.filter(item => item.available_at !== null && item.available_at <= now).length,
-    }
+
+      const learningRequest = store.index(DATASET_STAGE_INDEX).count(stageRange)
+      const dueRequest = store.index(DATASET_STAGE_AVAILABLE_INDEX).count(dueRange)
+
+      const [learning, due] = await Promise.all([
+        requestDone(learningRequest),
+        requestDone(dueRequest),
+      ])
+      return { learning, due }
+    })
   }
 
   async deleteSrsStage(
@@ -696,14 +694,12 @@ export class IndexedDbStorage implements Storage {
 
         // Keep review history, but detach rows that pointed at the deleted stage.
         const reviews = transaction.objectStore(REVIEWS)
-        const reviewRows = (await requestDone(
-          reviews.index(DATASET_INDEX).getAll(dataset)
-        )) as ReviewRecord[]
-        for (const review of reviewRows) {
-          if (review.srs_stage_id === stageId) {
-            reviews.put({ ...review, srs_stage_id: null })
-          }
-        }
+        const reviewIndex = reviews.index(REVIEW_STAGE_INDEX)
+        const reviewCursor = reviewIndex.openCursor(stageId)
+        await mutateCursor<ReviewRecord>(reviewCursor, review => ({
+          ...review,
+          srs_stage_id: null,
+        }))
 
         const stageStore = transaction.objectStore(SRS_STAGES)
         stageStore.delete(stageId)
@@ -748,9 +744,9 @@ export class IndexedDbStorage implements Storage {
   async listReviews(itemId?: number): Promise<ReviewRecord[]> {
     const rows = await this.withTransaction('readonly', REVIEWS, transaction => {
       const store = transaction.objectStore(REVIEWS)
-      return requestDone(
+      const request =
         itemId === undefined ? store.getAll() : store.index(REVIEW_ITEM_INDEX).getAll(itemId)
-      )
+      return requestDone(request)
     })
     // getAll is already in primary-key order.
     return (rows as ReviewRecord[]).map(row => ({
@@ -806,7 +802,11 @@ export class IndexedDbStorage implements Storage {
           items.createIndex(DATASET_ID_INDEX, ['dataset', 'id'])
           items.createIndex(DATASET_STATE_AVAILABLE_INDEX, ['dataset', 'srs_state', 'available_at'])
           items.createIndex(DATASET_STATE_LEVEL_INDEX, ['dataset', 'srs_state', 'level'])
-          items.createIndex(DATASET_STAGE_LEVEL_INDEX, ['dataset', 'srs_stage_id', 'level'])
+          items.createIndex(DATASET_STAGE_AVAILABLE_INDEX, [
+            'dataset',
+            'srs_stage_id',
+            'available_at',
+          ])
           items.createIndex(DATASET_STAGE_INDEX, ['dataset', 'srs_stage_id'])
         }
         if (!db.objectStoreNames.contains(REVIEWS)) {
@@ -816,6 +816,7 @@ export class IndexedDbStorage implements Storage {
           })
           reviews.createIndex(REVIEW_ITEM_INDEX, 'item_id')
           reviews.createIndex(DATASET_INDEX, 'dataset')
+          reviews.createIndex(REVIEW_STAGE_INDEX, 'srs_stage_id')
         }
         if (!db.objectStoreNames.contains(SRS_STAGES)) {
           const stages = db.createObjectStore(SRS_STAGES, {
@@ -850,8 +851,9 @@ export class IndexedDbStorage implements Storage {
     transaction: IDBTransaction,
     dataset: string
   ): Promise<ResolvedSrsConfig | null> {
-    const settings = (await requestDone(transaction.objectStore(DATASET_SRS).get(dataset))) as
-      SrsSettingsRow | undefined
+    const store = transaction.objectStore(DATASET_SRS)
+    const request = store.get(dataset)
+    const settings = (await requestDone(request)) as SrsSettingsRow | undefined
     if (!settings) {
       return null
     }
@@ -862,8 +864,9 @@ export class IndexedDbStorage implements Storage {
     transaction: IDBTransaction,
     dataset: string
   ): Promise<SrsSettingsRow> {
-    const settings = (await requestDone(transaction.objectStore(DATASET_SRS).get(dataset))) as
-      SrsSettingsRow | undefined
+    const store = transaction.objectStore(DATASET_SRS)
+    const request = store.get(dataset)
+    const settings = (await requestDone(request)) as SrsSettingsRow | undefined
     if (!settings) {
       throw new Error(`SRS config not found for dataset '${dataset}'`)
     }
@@ -871,9 +874,9 @@ export class IndexedDbStorage implements Storage {
   }
 
   private async getStageRows(transaction: IDBTransaction, dataset: string): Promise<SrsStageRow[]> {
-    const rows = (await requestDone(
-      transaction.objectStore(SRS_STAGES).index(DATASET_INDEX).getAll(dataset)
-    )) as SrsStageRow[]
+    const store = transaction.objectStore(SRS_STAGES)
+    const datasetIndex = store.index(DATASET_INDEX)
+    const rows = (await requestDone(datasetIndex.getAll(dataset))) as SrsStageRow[]
     return rows.sort((a, b) => a.position - b.position)
   }
 
@@ -883,24 +886,23 @@ export class IndexedDbStorage implements Storage {
     stageId: number,
     removal: SrsStageRemoval
   ): Promise<void> {
-    await mutateCursor<StoredItem>(
-      transaction
-        .objectStore(ITEMS)
-        .index(DATASET_STAGE_INDEX)
-        .openCursor(IDBKeyRange.bound([dataset, stageId], [dataset, stageId])),
-      item => {
-        if (item.srs_state !== 'learning') {
-          return null
-        }
-        if (removal.action === 'move') {
-          return { ...item, srs_stage_id: removal.targetStageId }
-        }
-        if (removal.action === 'burn') {
-          return { ...item, srs_state: 'burned', srs_stage_id: null, available_at: null }
-        }
-        return { ...item, srs_state: 'new', srs_stage_id: null, available_at: null }
+    const store = transaction.objectStore(ITEMS)
+    const stageIndex = store.index(DATASET_STAGE_INDEX)
+    const range = IDBKeyRange.bound([dataset, stageId], [dataset, stageId])
+    const cursorRequest = stageIndex.openCursor(range)
+
+    await mutateCursor<StoredItem>(cursorRequest, item => {
+      if (item.srs_state !== 'learning') {
+        return null
       }
-    )
+      if (removal.action === 'move') {
+        return { ...item, srs_stage_id: removal.targetStageId }
+      }
+      if (removal.action === 'burn') {
+        return clearItemSchedule(item, 'burned')
+      }
+      return clearItemSchedule(item, 'new')
+    })
   }
 
   /** Delete every item in a dataset and its reviews inside one transaction. */
@@ -910,11 +912,13 @@ export class IndexedDbStorage implements Storage {
   ): Promise<void> {
     const items = transaction.objectStore(ITEMS)
     const reviews = transaction.objectStore(REVIEWS)
-    const reviewKeys = await requestDone(reviews.index(DATASET_INDEX).getAllKeys(dataset))
+    const reviewIndex = reviews.index(DATASET_INDEX)
+    const reviewKeys = await requestDone(reviewIndex.getAllKeys(dataset))
     for (const reviewKey of reviewKeys) {
       reviews.delete(reviewKey)
     }
-    const itemKeys = await requestDone(items.index(DATASET_INDEX).getAllKeys(dataset))
+    const itemIndex = items.index(DATASET_INDEX)
+    const itemKeys = await requestDone(itemIndex.getAllKeys(dataset))
     for (const itemKey of itemKeys) {
       items.delete(itemKey)
     }
@@ -926,7 +930,8 @@ export class IndexedDbStorage implements Storage {
     dataset: string
   ): Promise<void> {
     const stages = transaction.objectStore(SRS_STAGES)
-    const stageKeys = await requestDone(stages.index(DATASET_INDEX).getAllKeys(dataset))
+    const datasetIndex = stages.index(DATASET_INDEX)
+    const stageKeys = await requestDone(datasetIndex.getAllKeys(dataset))
     for (const key of stageKeys) {
       stages.delete(key)
     }

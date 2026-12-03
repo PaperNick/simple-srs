@@ -84,9 +84,12 @@ export class SrsService {
     let inserted = 0
 
     for (const dataset of await this.source.list()) {
-      if ((await this.storage.countItems(dataset.id)) > 0) {
+      // Check for any existing item without scanning the whole dataset.
+      const existing = await this.storage.listItems(dataset.id, { limit: 1 })
+      if (existing.length > 0) {
         continue
       }
+
       const items = await this.source.items(dataset)
       inserted += await this.storage.insertItems(
         items.map(item => this.toNewItem(dataset, item, now))

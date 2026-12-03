@@ -164,8 +164,8 @@ export class SqliteStorage implements Storage {
         ON items (dataset, srs_state, available_at);
       CREATE INDEX IF NOT EXISTS idx_items_dataset_state_level
         ON items (dataset, srs_state, level, id);
-      CREATE INDEX IF NOT EXISTS idx_items_dataset_stage
-        ON items (dataset, srs_stage_id);
+      CREATE INDEX IF NOT EXISTS idx_items_dataset_state_stage_available
+        ON items (dataset, srs_state, srs_stage_id, available_at);
       CREATE INDEX IF NOT EXISTS idx_reviews_item ON reviews (item_id);
       CREATE INDEX IF NOT EXISTS idx_reviews_dataset ON reviews (dataset);
     `)

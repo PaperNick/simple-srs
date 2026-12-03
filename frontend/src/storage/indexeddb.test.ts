@@ -106,6 +106,17 @@ describe('IndexedDbStorage', () => {
     expect(await storage.listItems('korean', { limit: 0 })).toEqual([])
   })
 
+  it('filters limited dataset pages when another dataset comes first', async () => {
+    await storage.insertItems([item('japanese', 'あ'), item('korean', '가'), item('korean', '나')])
+
+    expect((await storage.listItems('korean', { limit: 1 })).map(row => row.characters)).toEqual([
+      '가',
+    ])
+    expect(
+      (await storage.listItems('korean', { offset: 1, limit: 1 })).map(row => row.characters)
+    ).toEqual(['나'])
+  })
+
   it('updates SRS state and available_at, including null available_at', async () => {
     const id = await storage.insertItem(item('korean', '가'))
     await storage.updateItem(id, {
@@ -279,6 +290,45 @@ describe('IndexedDbStorage', () => {
       [1, 'Three'],
     ])
     expect((await storage.getItem(moved))?.srs_stage_id).toBe(stageId('korean', 2))
+  })
+
+  it('detaches reviews from a deleted stage', async () => {
+    const itemId = await storage.insertItem(
+      item('korean', 'reviewed', { ...learning('korean', 1), available_at: 10 })
+    )
+    const otherItem = await storage.insertItem(
+      item('korean', 'other', { ...learning('korean', 2), available_at: 10 })
+    )
+    await storage.insertReview({
+      item_id: itemId,
+      dataset: 'korean',
+      question_type: 'reading',
+      input: 'ga',
+      correct: true,
+      srs_state_after: 'learning',
+      srs_stage_id: stageId('korean', 1),
+      srs_stage_name: 'Two',
+      answered_at: 10,
+    })
+    await storage.insertReview({
+      item_id: otherItem,
+      dataset: 'korean',
+      question_type: 'reading',
+      input: 'ga',
+      correct: true,
+      srs_state_after: 'learning',
+      srs_stage_id: stageId('korean', 2),
+      srs_stage_name: 'Three',
+      answered_at: 10,
+    })
+
+    await storage.deleteSrsStage('korean', stageId('korean', 1), { action: 'burn' })
+
+    const reviews = await storage.listReviews()
+    expect(reviews.find(review => review.item_id === itemId)?.srs_stage_id).toBeNull()
+    expect(reviews.find(review => review.item_id === otherItem)?.srs_stage_id).toBe(
+      stageId('korean', 2)
+    )
   })
 
   it('burns or resets items when a stage is deleted', async () => {
