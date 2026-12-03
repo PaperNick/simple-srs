@@ -57,6 +57,7 @@ function compareEntries(a: KanaEntry, b: KanaEntry): number {
 const HIRAGANA_DATASET: DatasetConfig = {
   id: 'hiragana',
   name: 'Hiragana',
+  language: 'ja',
   file: 'japanese/hiragana.json',
   mode: 'practice',
   type: 'character',
@@ -67,6 +68,7 @@ const HIRAGANA_DATASET: DatasetConfig = {
 const KATAKANA_DATASET: DatasetConfig = {
   id: 'katakana',
   name: 'Katakana',
+  language: 'ja',
   file: 'japanese/katakana.json',
   mode: 'practice',
   type: 'character',

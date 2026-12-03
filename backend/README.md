@@ -56,6 +56,7 @@ It carries the metadata the frontend renders, so the client never hardcodes anyt
   {
     "id": "hangul",
     "name": "Hangul Alphabet",
+    "language": "ko",
     "file": "korean/hangul.json",
     "mode": "practice",
     "type": "character",
@@ -65,6 +66,7 @@ It carries the metadata the frontend renders, so the client never hardcodes anyt
   {
     "id": "korean-words-6000",
     "name": "Korean Words",
+    "language": "ko",
     "file": "korean/korean-words-6000.json",
     "mode": "srs",
     "type": "vocabulary",

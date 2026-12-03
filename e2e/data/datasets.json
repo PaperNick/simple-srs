@@ -2,6 +2,7 @@
   {
     "id": "hangul",
     "name": "Hangul Alphabet",
+    "language": "ko",
     "file": "hangul.json",
     "mode": "practice",
     "type": "character",
@@ -11,6 +12,7 @@
   {
     "id": "words",
     "name": "Korean Words",
+    "language": "ko",
     "file": "words.json",
     "mode": "srs",
     "type": "vocabulary",
@@ -20,6 +22,7 @@
   {
     "id": "hangul-seen",
     "name": "Hangul - Seen",
+    "language": "ko",
     "file": "hangul-seen.json",
     "mode": "practice",
     "type": "character",

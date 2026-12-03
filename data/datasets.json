@@ -2,6 +2,7 @@
   {
     "id": "hangul",
     "name": "Hangul Alphabet",
+    "language": "ko",
     "file": "korean/hangul.json",
     "mode": "practice",
     "type": "character",
@@ -11,6 +12,7 @@
   {
     "id": "korean-words-6000",
     "name": "Korean Words",
+    "language": "ko",
     "file": "korean/korean-words-6000.json",
     "mode": "srs",
     "type": "vocabulary",
@@ -20,6 +22,7 @@
   {
     "id": "hiragana",
     "name": "Hiragana",
+    "language": "ja",
     "file": "japanese/hiragana.json",
     "mode": "practice",
     "type": "character",
@@ -29,6 +32,7 @@
   {
     "id": "katakana",
     "name": "Katakana",
+    "language": "ja",
     "file": "japanese/katakana.json",
     "mode": "practice",
     "type": "character",

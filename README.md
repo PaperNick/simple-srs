@@ -81,13 +81,14 @@ Open http://localhost:3000
 
 The app is fully driven by `data/datasets.json` (the registry), which points at one JSON file per dataset.
 
-Each entry carries the deck's metadata (name, mode, badge, description); the backend seeds the DB from these on start:
+Each entry carries the deck's metadata (name, language, mode, badge, description); the backend seeds the DB from these on start:
 
 ```json
 [
   {
     "id": "hangul",
     "name": "Hangul Alphabet",
+    "language": "ko",
     "file": "korean/hangul.json",
     "mode": "practice",
     "type": "character",
@@ -97,6 +98,7 @@ Each entry carries the deck's metadata (name, mode, badge, description); the bac
   {
     "id": "korean-words-6000",
     "name": "Korean Words",
+    "language": "ko",
     "file": "korean/korean-words-6000.json",
     "mode": "srs",
     "type": "vocabulary",

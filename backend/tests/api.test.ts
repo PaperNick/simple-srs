@@ -23,6 +23,7 @@ const FIXTURE_DATASETS: DatasetConfig[] = [
   {
     id: 'hangul',
     name: 'Hangul Alphabet',
+    language: 'ko',
     file: 'hangul.json',
     mode: 'practice',
     type: 'character',
@@ -32,6 +33,7 @@ const FIXTURE_DATASETS: DatasetConfig[] = [
   {
     id: 'words',
     name: 'Korean Words',
+    language: 'ko',
     file: 'words.json',
     mode: 'srs',
     type: 'vocabulary',
@@ -41,6 +43,7 @@ const FIXTURE_DATASETS: DatasetConfig[] = [
   {
     id: 'seen',
     name: 'Seen Cards',
+    language: 'ko',
     file: 'seen.json',
     mode: 'srs',
     type: 'vocabulary',

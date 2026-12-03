@@ -73,6 +73,7 @@ const DATASETS: Record<SubjectType, DatasetConfig> = {
   radical: {
     id: 'wanikani-radicals',
     name: 'WaniKani Radicals',
+    language: 'ja',
     file: 'japanese/wanikani-radicals.json',
     mode: 'srs',
     type: 'character',
@@ -82,6 +83,7 @@ const DATASETS: Record<SubjectType, DatasetConfig> = {
   kanji: {
     id: 'wanikani-kanji',
     name: 'WaniKani Kanji',
+    language: 'ja',
     file: 'japanese/wanikani-kanji.json',
     mode: 'srs',
     type: 'character',
@@ -91,6 +93,7 @@ const DATASETS: Record<SubjectType, DatasetConfig> = {
   vocabulary: {
     id: 'wanikani-vocabulary',
     name: 'WaniKani Vocabulary',
+    language: 'ja',
     file: 'japanese/wanikani-vocabulary.json',
     mode: 'srs',
     type: 'vocabulary',

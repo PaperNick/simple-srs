@@ -24,6 +24,7 @@ const S3 = 'https://90daykoreanaudiobytes.s3-us-west-1.amazonaws.com/'
 const HANGUL_DATASET: DatasetConfig = {
   id: DATASET_ID,
   name: 'Hangul Alphabet',
+  language: 'ko',
   file: `korean/${DATASET_ID}.json`,
   mode: 'practice',
   type: 'character',

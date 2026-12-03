@@ -41,6 +41,7 @@ const TOPIK_CSV = path.join(DATA_DIR, 'topik-6000.csv')
 const WORDS_DATASET: DatasetConfig = {
   id: DATASET_ID,
   name: 'Korean Words',
+  language: 'ko',
   file: `korean/${DATASET_ID}.json`,
   mode: 'srs',
   type: 'vocabulary',

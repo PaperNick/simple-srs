@@ -29,6 +29,8 @@ export type Theme = 'dark' | 'light' | 'system'
 export interface DatasetConfig {
   id: string
   name: string
+  /** ISO 639-1 language code, e.g. "ko" */
+  language: string
   file: string
   mode: DatasetMode
   type: ItemType
