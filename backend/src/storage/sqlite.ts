@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3'
 import type { ItemType, QuestionType } from '@shared/types'
 import type {
+  DatasetStatistics,
   ItemPatch,
   ItemUpdate,
   NewItem,
@@ -11,6 +12,7 @@ import type {
 } from '../../../shared/storage/types'
 
 type DB = Database.Database
+type Statement = Database.Statement
 
 interface ItemRow {
   id: number
@@ -36,6 +38,15 @@ interface ReviewRow {
   answered_at: number
 }
 
+interface DatasetStatisticsRow {
+  dataset: string
+  total: number
+  new_count: number
+  burned: number
+  due: number
+  [key: string]: string | number
+}
+
 // Rows per multi-row INSERT; kept under SQLite's 32766 bound-parameter limit.
 const BULK_INSERT_CHUNK = 500
 
@@ -50,6 +61,9 @@ const ITEM_COLUMNS =
  */
 export class SqliteStorage implements Storage {
   private readonly db: DB
+  // Only internal SQL is cached. The set is bounded by the fixed queries plus
+  // the bulk-insert chunk sizes (at most BULK_INSERT_CHUNK variants).
+  private readonly statements = new Map<string, Statement>()
 
   constructor(path: string) {
     this.db = new Database(path)
@@ -76,6 +90,12 @@ export class SqliteStorage implements Storage {
       CREATE INDEX IF NOT EXISTS idx_items_stage ON items (srs_stage);
       CREATE INDEX IF NOT EXISTS idx_items_type ON items (type);
       CREATE INDEX IF NOT EXISTS idx_items_dataset ON items (dataset);
+      CREATE INDEX IF NOT EXISTS idx_items_dataset_stage_due
+        ON items (dataset, srs_stage, available_at);
+      CREATE INDEX IF NOT EXISTS idx_items_dataset_available
+        ON items (dataset, available_at);
+      CREATE INDEX IF NOT EXISTS idx_items_dataset_stage_level
+        ON items (dataset, srs_stage, level, id);
 
       CREATE TABLE IF NOT EXISTS reviews (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -91,34 +111,105 @@ export class SqliteStorage implements Storage {
   }
 
   async close(): Promise<void> {
+    this.statements.clear()
     this.db.close()
   }
 
   async countItems(dataset: string): Promise<number> {
-    const row = this.db
-      .prepare('SELECT COUNT(*) AS n FROM items WHERE dataset = ?')
-      .get(dataset) as { n: number }
+    const row = this.statement('SELECT COUNT(*) AS n FROM items WHERE dataset = ?').get(
+      dataset
+    ) as {
+      n: number
+    }
     return row.n
   }
 
   async listItems(dataset?: string): Promise<StoredItem[]> {
     const rows = (
       dataset
-        ? this.db.prepare('SELECT * FROM items WHERE dataset = ? ORDER BY id ASC').all(dataset)
-        : this.db.prepare('SELECT * FROM items ORDER BY id ASC').all()
+        ? this.statement('SELECT * FROM items WHERE dataset = ? ORDER BY id ASC').all(dataset)
+        : this.statement('SELECT * FROM items ORDER BY id ASC').all()
     ) as ItemRow[]
     return rows.map(toStoredItem)
   }
 
+  async dueItems(
+    dataset: string,
+    now: number,
+    burnedStage: number,
+    limit: number
+  ): Promise<StoredItem[]> {
+    const stageLimit = burnedStageLimit(burnedStage)
+    const rows = this.statement(
+      `
+      SELECT * FROM items
+      WHERE dataset = ?
+        AND srs_stage >= 0
+        AND srs_stage < ${stageLimit}
+        AND available_at IS NOT NULL
+        AND available_at <= ?
+      ORDER BY available_at ASC, id ASC
+      LIMIT ?
+    `
+    ).all(dataset, now, normalizeLimit(limit)) as ItemRow[]
+    return rows.map(toStoredItem)
+  }
+
+  async newItems(dataset: string, limit: number): Promise<StoredItem[]> {
+    const rows = this.statement(
+      `
+      SELECT * FROM items
+      WHERE dataset = ?
+        AND srs_stage = -1
+      ORDER BY level ASC, id ASC
+      LIMIT ?
+    `
+    ).all(dataset, normalizeLimit(limit)) as ItemRow[]
+    return rows.map(toStoredItem)
+  }
+
+  async datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]> {
+    const stageLimit = burnedStageLimit(burnedStage)
+    const stageColumns = Array.from(
+      { length: stageLimit },
+      (_, index) => `sum(case when srs_stage = ${index} then 1 else 0 end) AS stage_${index}`
+    ).join(', ')
+
+    const rows = this.statement(
+      `
+      SELECT
+        dataset,
+        count(*) AS total,
+        sum(case when srs_stage = -1 then 1 else 0 end) AS new_count,
+        sum(case when srs_stage = ${stageLimit} then 1 else 0 end) AS burned,
+        sum(case when srs_stage >= 0 AND srs_stage < ${stageLimit} AND available_at IS NOT NULL AND available_at <= ? then 1 else 0 end) AS due${stageColumns ? `,\n        ${stageColumns}` : ''}
+      FROM items
+      WHERE dataset IS NOT NULL
+      GROUP BY dataset
+    `
+    ).all(now) as DatasetStatisticsRow[]
+
+    return rows.map(row => ({
+      dataset: row.dataset,
+      total: Number(row.total),
+      newCount: Number(row.new_count),
+      burned: Number(row.burned),
+      due: Number(row.due),
+      stageCounts: Array.from({ length: stageLimit }, (_, index) =>
+        Number(row[`stage_${index}`] ?? 0)
+      ),
+    }))
+  }
+
   async getItem(id: number): Promise<StoredItem | undefined> {
-    const row = this.db.prepare('SELECT * FROM items WHERE id = ?').get(id) as ItemRow | undefined
+    const row = this.statement('SELECT * FROM items WHERE id = ?').get(id) as ItemRow | undefined
     return row ? toStoredItem(row) : undefined
   }
 
   async insertItem(item: NewItem): Promise<number> {
-    const info = this.db
-      .prepare(`INSERT INTO items (${ITEM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-      .run(...itemParams(item))
+    const info = this.statement(
+      `INSERT INTO items (${ITEM_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?)`
+    ).run(...itemParams(item))
     return Number(info.lastInsertRowid)
   }
 
@@ -126,23 +217,16 @@ export class SqliteStorage implements Storage {
     if (items.length === 0) {
       return 0
     }
-
-    const insert = this.db.transaction((rows: NewItem[]) => {
-      let inserted = 0
-      for (let start = 0; start < rows.length; start += BULK_INSERT_CHUNK) {
-        const chunk = rows.slice(start, start + BULK_INSERT_CHUNK)
-        const placeholders = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?)').join(', ')
-        const params: unknown[] = []
-        for (const row of chunk) {
-          params.push(...itemParams(row))
-        }
-        this.db.prepare(`INSERT INTO items (${ITEM_COLUMNS}) VALUES ${placeholders}`).run(...params)
-        inserted += chunk.length
-      }
-      return inserted
-    })
-
+    const insert = this.db.transaction((rows: NewItem[]) => this.insertItemsSync(rows))
     return insert(items)
+  }
+
+  async replaceDataset(dataset: string, items: NewItem[]): Promise<number> {
+    const replace = this.db.transaction(() => {
+      this.deleteDatasetSync(dataset)
+      return this.insertItemsSync(items)
+    })
+    return replace()
   }
 
   async updateItem(id: number, patch: ItemPatch): Promise<void> {
@@ -153,7 +237,6 @@ export class SqliteStorage implements Storage {
     if (updates.length === 0) {
       return
     }
-
     const apply = this.db.transaction((rows: ItemUpdate[]) => {
       for (const row of rows) {
         this.applyUpdate(row.id, row.patch)
@@ -163,68 +246,101 @@ export class SqliteStorage implements Storage {
   }
 
   async deleteDataset(dataset: string): Promise<void> {
-    const remove = this.db.transaction((id: string) => {
-      this.db
-        .prepare('DELETE FROM reviews WHERE item_id IN (SELECT id FROM items WHERE dataset = ?)')
-        .run(id)
-      this.db.prepare('DELETE FROM items WHERE dataset = ?').run(id)
-    })
+    const remove = this.db.transaction((id: string) => this.deleteDatasetSync(id))
     remove(dataset)
   }
 
   async insertReview(review: NewReview): Promise<void> {
-    this.db
-      .prepare(
-        `
-        INSERT INTO reviews (item_id, question_type, input, correct, srs_stage_after, answered_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+    this.statement(
       `
-      )
-      .run(
-        review.item_id,
-        review.question_type,
-        review.input,
-        review.correct ? 1 : 0,
-        review.srs_stage_after,
-        review.answered_at
-      )
+      INSERT INTO reviews (item_id, question_type, input, correct, srs_stage_after, answered_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `
+    ).run(
+      review.item_id,
+      review.question_type,
+      review.input,
+      review.correct ? 1 : 0,
+      review.srs_stage_after,
+      review.answered_at
+    )
   }
 
   async listReviews(itemId?: number): Promise<ReviewRecord[]> {
     const rows = (
       itemId === undefined
-        ? this.db.prepare('SELECT * FROM reviews ORDER BY id ASC').all()
-        : this.db.prepare('SELECT * FROM reviews WHERE item_id = ? ORDER BY id ASC').all(itemId)
+        ? this.statement('SELECT * FROM reviews ORDER BY id ASC').all()
+        : this.statement('SELECT * FROM reviews WHERE item_id = ? ORDER BY id ASC').all(itemId)
     ) as ReviewRow[]
     return rows.map(toReviewRecord)
   }
 
   async clear(): Promise<void> {
     const clear = this.db.transaction(() => {
-      this.db.prepare('DELETE FROM reviews').run()
-      this.db.prepare('DELETE FROM items').run()
+      this.statement('DELETE FROM reviews').run()
+      this.statement('DELETE FROM items').run()
     })
     clear()
   }
 
-  private applyUpdate(id: number, patch: ItemPatch): void {
-    const fields: string[] = []
-    const values: unknown[] = []
+  private statement(sql: string): Statement {
+    const existing = this.statements.get(sql)
+    if (existing) {
+      return existing
+    }
+    const prepared = this.db.prepare(sql)
+    this.statements.set(sql, prepared)
+    return prepared
+  }
 
-    if (patch.srs_stage !== undefined) {
-      fields.push('srs_stage = ?')
-      values.push(patch.srs_stage)
+  private insertItemsSync(items: NewItem[]): number {
+    let inserted = 0
+    for (let start = 0; start < items.length; start += BULK_INSERT_CHUNK) {
+      const chunk = items.slice(start, start + BULK_INSERT_CHUNK)
+      const placeholders = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?)').join(', ')
+      const params = chunk.flatMap(itemParams)
+      this.statement(`INSERT INTO items (${ITEM_COLUMNS}) VALUES ${placeholders}`).run(...params)
+      inserted += chunk.length
     }
-    if (patch.available_at !== undefined) {
-      fields.push('available_at = ?')
-      values.push(patch.available_at)
-    }
-    if (fields.length === 0) {
+    return inserted
+  }
+
+  private deleteDatasetSync(dataset: string): void {
+    this.statement(
+      'DELETE FROM reviews WHERE item_id IN (SELECT id FROM items WHERE dataset = ?)'
+    ).run(dataset)
+    this.statement('DELETE FROM items WHERE dataset = ?').run(dataset)
+  }
+
+  private applyUpdate(id: number, patch: ItemPatch): void {
+    if (patch.srs_stage !== undefined && patch.available_at !== undefined) {
+      this.statement('UPDATE items SET srs_stage = ?, available_at = ? WHERE id = ?').run(
+        patch.srs_stage,
+        patch.available_at,
+        id
+      )
       return
     }
-
-    this.db.prepare(`UPDATE items SET ${fields.join(', ')} WHERE id = ?`).run(...values, id)
+    if (patch.srs_stage !== undefined) {
+      this.statement('UPDATE items SET srs_stage = ? WHERE id = ?').run(patch.srs_stage, id)
+      return
+    }
+    if (patch.available_at !== undefined) {
+      this.statement('UPDATE items SET available_at = ? WHERE id = ?').run(patch.available_at, id)
+    }
   }
+}
+
+function burnedStageLimit(stage: number): number {
+  if (!Number.isInteger(stage) || stage < 1) {
+    throw new RangeError(`burnedStage must be a positive integer, got ${stage}`)
+  }
+  return stage
+}
+
+/** Negative or non-finite SQLite LIMIT values mean "no limit"; clamp them. */
+function normalizeLimit(limit: number): number {
+  return Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 0
 }
 
 function itemParams(item: NewItem): unknown[] {

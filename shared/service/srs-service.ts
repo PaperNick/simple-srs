@@ -8,7 +8,7 @@ import type {
   StageSummary,
 } from '../types'
 import type { DatasetSource } from '../datasets/types'
-import type { ItemUpdate, NewItem, StoredItem, Storage } from '../storage/types'
+import type { DatasetStatistics, ItemUpdate, NewItem, StoredItem, Storage } from '../storage/types'
 import { BURNED_STAGE, STAGES, nextSchedule } from '../domain/srs'
 
 export interface AddVocabOptions {
@@ -70,22 +70,9 @@ export class SrsService {
       return []
     }
 
-    const items = await this.storage.listItems()
-    const byDataset = new Map<string, StoredItem[]>()
-    for (const item of items) {
-      if (!item.dataset) {
-        continue
-      }
-      const bucket = byDataset.get(item.dataset)
-      if (bucket) {
-        bucket.push(item)
-      } else {
-        byDataset.set(item.dataset, [item])
-      }
-    }
-
-    const now = this.now()
-    return registered.map(dataset => this.summarize(dataset, byDataset.get(dataset.id) ?? [], now))
+    const stats = await this.storage.datasetStatistics(this.now(), BURNED_STAGE)
+    const byDataset = new Map(stats.map(entry => [entry.dataset, entry]))
+    return registered.map(dataset => this.summarize(dataset, byDataset.get(dataset.id)))
   }
 
   async stats(): Promise<DatasetsResponse> {
@@ -94,32 +81,17 @@ export class SrsService {
 
   /** Items currently due for review, oldest due first. */
   async dueItems(limit: number, dataset: string): Promise<StoredItem[]> {
-    const now = this.now()
-    return (await this.storage.listItems(dataset))
-      .filter(
-        item =>
-          item.srs_stage >= 0 &&
-          item.srs_stage < BURNED_STAGE &&
-          item.available_at !== null &&
-          item.available_at <= now
-      )
-      .sort(
-        (left, right) => (left.available_at ?? 0) - (right.available_at ?? 0) || left.id - right.id
-      )
-      .slice(0, limit)
+    return this.storage.dueItems(dataset, this.now(), BURNED_STAGE, limit)
   }
 
   /** Next not-yet-learned items for a lesson. */
   async newItems(limit: number, dataset: string): Promise<StoredItem[]> {
-    return (await this.storage.listItems(dataset))
-      .filter(item => item.srs_stage === -1)
-      .sort((left, right) => left.level - right.level || left.id - right.id)
-      .slice(0, limit)
+    return this.storage.newItems(dataset, limit)
   }
 
   /** Every item in a dataset, in insertion order. */
   async practiceItems(dataset: string): Promise<StoredItem[]> {
-    return (await this.storage.listItems(dataset)).sort((left, right) => left.id - right.id)
+    return this.storage.listItems(dataset)
   }
 
   async getItem(id: number): Promise<StoredItem | undefined> {
@@ -196,8 +168,6 @@ export class SrsService {
   /** Replace every item (and its reviews) in a dataset. Used by bulk imports. */
   async replaceVocab(words: DatasetItem[], dataset: string): Promise<number> {
     const now = this.now()
-    await this.storage.deleteDataset(dataset)
-
     const items: NewItem[] = words.map(word => ({
       dataset,
       type: 'vocabulary',
@@ -210,8 +180,7 @@ export class SrsService {
       available_at: null,
       created_at: now,
     }))
-    await this.storage.insertItems(items)
-    return words.length
+    return this.storage.replaceDataset(dataset, items)
   }
 
   /** Bulk item update used by dataset sync scripts. */
@@ -234,38 +203,23 @@ export class SrsService {
     }
   }
 
-  private summarize(dataset: DatasetConfig, items: StoredItem[], now: number): DatasetSummary {
-    const summary: DatasetSummary = { ...dataset, total: items.length }
+  private summarize(dataset: DatasetConfig, stats: DatasetStatistics | undefined): DatasetSummary {
+    const total = stats?.total ?? 0
+    const summary: DatasetSummary = { ...dataset, total }
     if (dataset.mode !== 'srs') {
       return summary
     }
 
-    let newCount = 0
-    let burned = 0
-    let due = 0
-    const stageCounts = STAGES.map(() => 0)
-
-    for (const item of items) {
-      if (item.srs_stage === -1) {
-        newCount++
-      } else if (item.srs_stage === BURNED_STAGE) {
-        burned++
-      } else if (item.srs_stage >= 0 && item.srs_stage < BURNED_STAGE) {
-        stageCounts[item.srs_stage]++
-        if (item.available_at !== null && item.available_at <= now) {
-          due++
-        }
-      }
-    }
-
+    const newCount = stats?.newCount ?? 0
+    const burned = stats?.burned ?? 0
     summary.new = newCount
     summary.burned = burned
-    summary.learning = items.length - newCount - burned
-    summary.due = due
+    summary.learning = total - newCount - burned
+    summary.due = stats?.due ?? 0
     summary.stages = STAGES.map((stage, index): StageSummary => ({
       stage: index,
       name: stage.name,
-      count: stageCounts[index],
+      count: stats?.stageCounts[index] ?? 0,
     }))
     return summary
   }

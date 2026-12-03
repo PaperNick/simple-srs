@@ -46,6 +46,17 @@ export interface ItemUpdate {
   patch: ItemPatch
 }
 
+/** Aggregate item counts for one dataset, used by the dashboard. */
+export interface DatasetStatistics {
+  dataset: string
+  total: number
+  newCount: number
+  burned: number
+  due: number
+  /** Counts indexed by SRS stage, from 0 up to the burned stage. */
+  stageCounts: number[]
+}
+
 /**
  * Persistence port for items and reviews.
  *
@@ -57,9 +68,13 @@ export interface Storage {
 
   countItems(dataset: string): Promise<number>
   listItems(dataset?: string): Promise<StoredItem[]>
+  dueItems(dataset: string, now: number, burnedStage: number, limit: number): Promise<StoredItem[]>
+  newItems(dataset: string, limit: number): Promise<StoredItem[]>
+  datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]>
   getItem(id: number): Promise<StoredItem | undefined>
   insertItem(item: NewItem): Promise<number>
   insertItems(items: NewItem[]): Promise<number>
+  replaceDataset(dataset: string, items: NewItem[]): Promise<number>
   updateItem(id: number, patch: ItemPatch): Promise<void>
   updateItems(updates: ItemUpdate[]): Promise<void>
   deleteDataset(dataset: string): Promise<void>
