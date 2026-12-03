@@ -24,7 +24,7 @@ interface TopikEntry {
  */
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..')
-const DATA_DIR = path.join(ROOT, 'backend', 'data')
+const DATA_DIR = path.join(ROOT, 'data')
 const DATASET_ID = 'korean-words-6000'
 const WORDS_JSON = path.join(DATA_DIR, 'korean', `${DATASET_ID}.json`)
 const AUDIO_DIR = path.join(DATA_DIR, 'static', 'audio', 'korean', DATASET_ID)

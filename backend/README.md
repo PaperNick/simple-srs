@@ -141,6 +141,8 @@ Two scripts talk to the [WaniKani API v2](https://docs.api.wanikani.com/), which
 
 `scripts/japanese/build-wanikani.ts` downloads every subject and builds three decks - radicals, kanji, and vocabulary. Only the vocabulary set has pronunciation audio.
 
+WaniKani decks are optional and not part of the committed default `data/` set.
+
 ```bash
 # With the backend stopped
 WANIKANI_API_KEY=... npx tsx scripts/japanese/build-wanikani.ts

@@ -35,7 +35,7 @@ interface AddVocabOptions {
   dataset?: string
 }
 
-const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, '..', 'data')
+const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, '..', '..', 'data')
 
 /** Resolve the SQLite path lazily so tests can point SIMPLE_SRS_DB at a temp file. */
 function dbPath(): string {

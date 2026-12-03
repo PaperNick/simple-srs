@@ -46,7 +46,7 @@ describe('parseReadings', () => {
 
 describe('open() seeds the datasets from the datasets.json registry', () => {
   it('seeds every declared dataset (0 if its file is missing)', () => {
-    const datasetsFile = path.join(import.meta.dirname, '..', 'data', 'datasets.json')
+    const datasetsFile = path.join(import.meta.dirname, '..', '..', 'data', 'datasets.json')
     if (!fs.existsSync(datasetsFile)) {
       // No registry -> no datasets, so nothing to seed.
       assert.equal(dbc.datasets(db).length, 0)
@@ -59,7 +59,7 @@ describe('open() seeds the datasets from the datasets.json registry', () => {
     for (const declared of registry) {
       const summary = summaries.find(s => s.id === declared.id)
       assert.ok(summary, `seeded dataset '${declared.id}'`)
-      const file = path.join(import.meta.dirname, '..', 'data', declared.file)
+      const file = path.join(import.meta.dirname, '..', '..', 'data', declared.file)
       const expected = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).length : 0
       assert.equal(summary.total, expected, `total for '${declared.id}'`)
     }
@@ -247,7 +247,7 @@ describe('addVocab / replaceVocab / stats', () => {
   it('datasets/stats report new, learning, due and burned counts', () => {
     // datasets()/stats() only report configured (registered) datasets, so scope
     // the assertions to a dataset that actually exists in the registry.
-    const datasetsFile = path.join(import.meta.dirname, '..', 'data', 'datasets.json')
+    const datasetsFile = path.join(import.meta.dirname, '..', '..', 'data', 'datasets.json')
     if (!fs.existsSync(datasetsFile)) {
       return
     }

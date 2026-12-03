@@ -1,8 +1,18 @@
 # Dependencies
 node_modules/
 
-# SQLite and other datasets
-backend/data/
+# Local full-data backup (not committed)
+data_backup/
+
+# Local data artifacts. Dataset JSON and referenced audio are tracked.
+data/**/*.sqlite
+data/**/*.sqlite-*
+data/**/*.csv
+data/**/*.apkg
+data/**/*.colpkg
+data/**/*.anki2
+data/**/*.zip
+data/**/*.log
 
 # E2E artifacts
 e2e/test-results/
@@ -21,3 +31,8 @@ e2e/blob-report/
 # Prod builds
 frontend/dist
 frontend/.vite
+
+# Generated web-mode content (from repo-root data/ via `npm run bundle:content`)
+frontend/public-web/content/
+frontend/public-web/static/
+frontend/public-web/.nojekyll

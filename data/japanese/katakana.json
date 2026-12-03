@@ -1,0 +1,975 @@
+[
+  {
+    "type": "character",
+    "characters": "ア",
+    "readings": [
+      "a"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/a.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "イ",
+    "readings": [
+      "i"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/i.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ウ",
+    "readings": [
+      "u"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/u.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "エ",
+    "readings": [
+      "e"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/e.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "オ",
+    "readings": [
+      "o"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/o.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "カ",
+    "readings": [
+      "ka"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ka.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "キ",
+    "readings": [
+      "ki"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ki.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ク",
+    "readings": [
+      "ku"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ku.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ケ",
+    "readings": [
+      "ke"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ke.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "コ",
+    "readings": [
+      "ko"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ko.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "サ",
+    "readings": [
+      "sa"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/sa.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "シ",
+    "readings": [
+      "shi"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/shi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ス",
+    "readings": [
+      "su"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/su.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "セ",
+    "readings": [
+      "se"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/se.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ソ",
+    "readings": [
+      "so"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/so.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "タ",
+    "readings": [
+      "ta"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ta.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "チ",
+    "readings": [
+      "chi"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/chi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ツ",
+    "readings": [
+      "tsu"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/tsu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "テ",
+    "readings": [
+      "te"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/te.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ト",
+    "readings": [
+      "to"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/to.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ナ",
+    "readings": [
+      "na"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/na.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ニ",
+    "readings": [
+      "ni"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ni.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヌ",
+    "readings": [
+      "nu"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/nu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ネ",
+    "readings": [
+      "ne"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ne.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ノ",
+    "readings": [
+      "no"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/no.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ハ",
+    "readings": [
+      "ha"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ha.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヒ",
+    "readings": [
+      "hi"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/hi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "フ",
+    "readings": [
+      "fu"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/fu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヘ",
+    "readings": [
+      "he"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/he.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ホ",
+    "readings": [
+      "ho"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ho.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "マ",
+    "readings": [
+      "ma"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ma.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ミ",
+    "readings": [
+      "mi"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/mi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ム",
+    "readings": [
+      "mu"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/mu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "メ",
+    "readings": [
+      "me"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/me.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "モ",
+    "readings": [
+      "mo"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/mo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヤ",
+    "readings": [
+      "ya"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ユ",
+    "readings": [
+      "yu"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/yu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヨ",
+    "readings": [
+      "yo"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/yo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ラ",
+    "readings": [
+      "ra"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ra.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "リ",
+    "readings": [
+      "ri"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ri.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ル",
+    "readings": [
+      "ru"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ru.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "レ",
+    "readings": [
+      "re"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/re.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ロ",
+    "readings": [
+      "ro"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/ro.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ワ",
+    "readings": [
+      "wa"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/wa.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヲ",
+    "readings": [
+      "o",
+      "wo"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/wo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ン",
+    "readings": [
+      "n"
+    ],
+    "level": 1,
+    "audio": "/static/audio/japanese/kana/n.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ガ",
+    "readings": [
+      "ga"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ga.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ギ",
+    "readings": [
+      "gi"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/gi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "グ",
+    "readings": [
+      "gu"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/gu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ゲ",
+    "readings": [
+      "ge"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ge.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ゴ",
+    "readings": [
+      "go"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/go.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ザ",
+    "readings": [
+      "za"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/za.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ジ",
+    "readings": [
+      "ji"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ji.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ズ",
+    "readings": [
+      "zu"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/zu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ゼ",
+    "readings": [
+      "ze"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ze.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ゾ",
+    "readings": [
+      "zo"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/zo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ダ",
+    "readings": [
+      "da"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/da.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヂ",
+    "readings": [
+      "ji"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ji.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヅ",
+    "readings": [
+      "zu"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/zu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "デ",
+    "readings": [
+      "de"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/de.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ド",
+    "readings": [
+      "do"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/do.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "バ",
+    "readings": [
+      "ba"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/ba.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ビ",
+    "readings": [
+      "bi"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/bi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ブ",
+    "readings": [
+      "bu"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/bu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ベ",
+    "readings": [
+      "be"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/be.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ボ",
+    "readings": [
+      "bo"
+    ],
+    "level": 2,
+    "audio": "/static/audio/japanese/kana/bo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "パ",
+    "readings": [
+      "pa"
+    ],
+    "level": 3,
+    "audio": "/static/audio/japanese/kana/pa.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ピ",
+    "readings": [
+      "pi"
+    ],
+    "level": 3,
+    "audio": "/static/audio/japanese/kana/pi.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "プ",
+    "readings": [
+      "pu"
+    ],
+    "level": 3,
+    "audio": "/static/audio/japanese/kana/pu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ペ",
+    "readings": [
+      "pe"
+    ],
+    "level": 3,
+    "audio": "/static/audio/japanese/kana/pe.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ポ",
+    "readings": [
+      "po"
+    ],
+    "level": 3,
+    "audio": "/static/audio/japanese/kana/po.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "キャ",
+    "readings": [
+      "kya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/kya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "キュ",
+    "readings": [
+      "kyu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/kyu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "キョ",
+    "readings": [
+      "kyo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/kyo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ギャ",
+    "readings": [
+      "gya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/gya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ギュ",
+    "readings": [
+      "gyu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/gyu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ギョ",
+    "readings": [
+      "gyo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/gyo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "シャ",
+    "readings": [
+      "sha"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/sha.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "シュ",
+    "readings": [
+      "shu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/shu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ショ",
+    "readings": [
+      "sho"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/sho.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ジャ",
+    "readings": [
+      "ja"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ja.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ジュ",
+    "readings": [
+      "ju"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ju.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ジョ",
+    "readings": [
+      "jo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/jo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "チャ",
+    "readings": [
+      "cha"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/cha.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "チュ",
+    "readings": [
+      "chu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/chu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "チョ",
+    "readings": [
+      "cho"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/cho.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヂャ",
+    "readings": [
+      "ja"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ja.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヂュ",
+    "readings": [
+      "ju"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ju.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヂョ",
+    "readings": [
+      "jo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/jo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ニャ",
+    "readings": [
+      "nya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/nya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ニュ",
+    "readings": [
+      "nyu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/nyu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ニョ",
+    "readings": [
+      "nyo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/nyo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヒャ",
+    "readings": [
+      "hya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/hya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヒュ",
+    "readings": [
+      "hyu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/hyu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ヒョ",
+    "readings": [
+      "hyo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/hyo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ビャ",
+    "readings": [
+      "bya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/bya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ビュ",
+    "readings": [
+      "byu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/byu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ビョ",
+    "readings": [
+      "byo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/byo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ピャ",
+    "readings": [
+      "pya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/pya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ピュ",
+    "readings": [
+      "pyu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/pyu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ピョ",
+    "readings": [
+      "pyo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/pyo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "フェ",
+    "readings": [
+      "fe"
+    ],
+    "level": 4,
+    "audio": null
+  },
+  {
+    "type": "character",
+    "characters": "ミャ",
+    "readings": [
+      "mya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/mya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ミュ",
+    "readings": [
+      "myu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/myu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "ミョ",
+    "readings": [
+      "myo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/myo.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "リャ",
+    "readings": [
+      "rya"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/rya.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "リュ",
+    "readings": [
+      "ryu"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ryu.mp3"
+  },
+  {
+    "type": "character",
+    "characters": "リョ",
+    "readings": [
+      "ryo"
+    ],
+    "level": 4,
+    "audio": "/static/audio/japanese/kana/ryo.mp3"
+  }
+]

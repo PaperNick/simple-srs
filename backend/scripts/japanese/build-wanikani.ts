@@ -18,7 +18,7 @@ import { toRomaji } from '../../src/syllabaries/japanese/romaji'
 
 const API_ROOT = 'https://api.wanikani.com/v2'
 
-const DATA_DIR = path.join(import.meta.dirname, '..', '..', 'data')
+const DATA_DIR = path.join(import.meta.dirname, '..', '..', '..', 'data')
 const DATASETS_JSON = path.join(DATA_DIR, 'datasets.json')
 const AUDIO_DIR = path.join(DATA_DIR, 'static', 'audio', 'japanese', 'wanikani', 'vocabulary')
 const AUDIO_URL_PATH = '/static/audio/japanese/wanikani/vocabulary'

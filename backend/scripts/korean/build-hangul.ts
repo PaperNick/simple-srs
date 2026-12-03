@@ -11,7 +11,7 @@ import type { DatasetConfig, DatasetItem } from '@shared/types'
  * skipped with a warning.
  */
 
-const DATA_DIR = path.join(import.meta.dirname, '..', '..', 'data')
+const DATA_DIR = path.join(import.meta.dirname, '..', '..', '..', 'data')
 const DATASET_ID = 'hangul'
 const OUT = path.join(DATA_DIR, 'korean', `${DATASET_ID}.json`)
 const AUDIO_DIR = path.join(DATA_DIR, 'static', 'audio', 'korean', DATASET_ID)

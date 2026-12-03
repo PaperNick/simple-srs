@@ -30,7 +30,7 @@ const CLIENT_DIST = path.join(import.meta.dirname, '..', '..', 'frontend', 'dist
 app.use(express.static(CLIENT_DIST))
 
 // Serve static files and media referenced by the datasets
-const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, '..', 'data')
+const DATA_DIR = process.env.DATA_DIR || path.join(import.meta.dirname, '..', '..', 'data')
 app.use('/static', express.static(path.join(DATA_DIR, 'static')))
 
 interface ReviewAnswerBody {

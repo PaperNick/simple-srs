@@ -15,7 +15,7 @@ import { hiraganaToKatakana, toRomaji } from '../../src/syllabaries/japanese/rom
 
 const AUDIO_BASE = 'https://www.learn-japanese-adventure.com/media-files/'
 
-const DATA_DIR = path.join(import.meta.dirname, '..', '..', 'data')
+const DATA_DIR = path.join(import.meta.dirname, '..', '..', '..', 'data')
 const DATASETS_JSON = path.join(DATA_DIR, 'datasets.json')
 const JAPANESE_DATA_DIR = path.join(DATA_DIR, 'japanese')
 const AUDIO_DIR = path.join(DATA_DIR, 'static', 'audio', 'japanese', 'kana')
@@ -101,6 +101,12 @@ function audioKey(kana: string): string {
   return kana === 'を' ? 'wo' : toRomaji(kana)
 }
 
+/** The audio URL for a kana, or null when its file was not downloaded. */
+function audioUrl(kana: string): string | null {
+  const filename = `${audioKey(kana)}.mp3`
+  return fs.existsSync(path.join(AUDIO_DIR, filename)) ? `${AUDIO_URL_PATH}/${filename}` : null
+}
+
 /** Build the cards for one syllabary, mapping each kana to its glyph. */
 function buildCards(glyph: (kana: string) => string): DatasetItem[] {
   return entries().map(({ kana, level }) => ({
@@ -108,7 +114,7 @@ function buildCards(glyph: (kana: string) => string): DatasetItem[] {
     characters: glyph(kana),
     readings: readingsFor(kana),
     level,
-    audio: `${AUDIO_URL_PATH}/${audioKey(kana)}.mp3`,
+    audio: audioUrl(kana),
   }))
 }
 
@@ -209,6 +215,14 @@ function upsertDatasets(entries: DatasetConfig[]): void {
 async function main(): Promise<void> {
   fs.mkdirSync(JAPANESE_DATA_DIR, { recursive: true })
 
+  // Download first so cards can omit audio that failed to fetch.
+  const audio = audioDownloads()
+  console.log(`Downloading ${audio.length} audio files...`)
+  const summary = await downloadAudio(audio)
+  console.log(
+    `Audio: ${summary.downloaded} downloaded, ${summary.cached} cached, ${summary.skipped} failed`
+  )
+
   const hiragana = buildCards(kana => kana)
   fs.writeFileSync(
     path.join(DATA_DIR, HIRAGANA_DATASET.file),
@@ -224,13 +238,6 @@ async function main(): Promise<void> {
   console.log(`Wrote ${katakana.length} cards to ${KATAKANA_DATASET.file}`)
 
   upsertDatasets([HIRAGANA_DATASET, KATAKANA_DATASET])
-
-  const audio = audioDownloads()
-  console.log(`\nDownloading ${audio.length} audio files...`)
-  const summary = await downloadAudio(audio)
-  console.log(
-    `Audio: ${summary.downloaded} downloaded, ${summary.cached} cached, ${summary.skipped} failed`
-  )
 
   console.log('\nDone. Restart the backend to seed the kana decks.')
 }
