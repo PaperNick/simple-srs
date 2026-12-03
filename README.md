@@ -2,8 +2,7 @@
 
 [![CI](https://github.com/PaperNick/simple-srs/actions/workflows/ci.yml/badge.svg)](https://github.com/PaperNick/simple-srs/actions)
 
-A dataset-driven spaced-repetition and practice app for learning Vocabulary.
-Each dataset declared in `data/datasets.json` becomes its own deck:
+A dataset-driven spaced-repetition and practice app for learning Vocabulary. Each dataset declared in `data/datasets.json` becomes its own deck:
 
 - **Practice** - Endless, no-SRS stages
 - **SRS** - Lessons + stage-based reviews
@@ -45,34 +44,61 @@ npm --prefix e2e ci
 
 ## Run (development)
 
-Start both servers together from the repo root:
+Simple SRS can run in two modes:
+
+- **Web mode** (default) - frontend only with bundled decks/audio and browser IndexedDB (no backend).
+- **Server mode** - backend and frontend together with SQLite and the REST API.
+
+### Web mode
+
+To start the app in `web` mode:
 
 ```bash
 npm start
 ```
+```bash
+APP_MODE=web npm start
+```
+```bash
+npm start -- --mode web
+```
 
-Start just one of them:
+### Server mode
+
+Server mode starts the backend and frontend together with SQLite and the REST API.
 
 ```bash
-npm run backend
-npm run frontend
+APP_MODE=server npm start
+```
+```bash
+npm start -- --mode server
 ```
 
 Ports default to backend: `3000`, frontend: `5173`. Override with the `BACKEND_PORT`, `FRONTEND_PORT` env vars:
 
 ```bash
-BACKEND_PORT=3100 FRONTEND_PORT=5174 npm start
+BACKEND_PORT=3100 FRONTEND_PORT=5174 APP_MODE=server npm start
 ```
 
 Open http://localhost:5173
 
 ## Run (production)
 
-Build the frontend, then run the backend (which also serves the frontend app)
+### Web mode (default build)
 
 ```bash
-cd frontend && npm run build
-cd backend  && npm start
+npm --prefix frontend run build
+```
+
+Host `frontend/dist/` on any static file server. It needs no backend.
+
+### Server mode
+
+Build the frontend for the API-backed app, then run the backend (which serves `frontend/dist/`):
+
+```bash
+npm --prefix frontend run build:server
+npm --prefix backend start
 ```
 
 Open http://localhost:3000

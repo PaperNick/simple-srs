@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { reviewSchedule, startReview } from '../api'
+import { store } from '../store'
 import { formatAccuracy, formatDuration } from '../format'
 import { buildProgress, expandSteps } from '../session'
 import type { ItemProgress } from '../session'
@@ -93,8 +93,8 @@ export default function ReviewSession({
 
       let due: Card[] = []
       try {
-        due = (await startReview(dataset)).due
-      } catch (_) {
+        due = (await store.startReview(dataset)).due
+      } catch {
         if (!cancelled) {
           onDone()
         }
@@ -131,15 +131,16 @@ export default function ReviewSession({
 
   // Apply the SRS schedule and record burned items.
   const schedule = useCallback((itemId: number, correct: boolean) => {
-    const pending = reviewSchedule(itemId, correct)
-      .then(response => {
+    const pending = (async () => {
+      try {
+        const response = await store.reviewSchedule(itemId, correct)
         if (response.item.burned) {
           statsRef.current.burned.add(itemId)
         }
-      })
-      .catch(() => {
-        /* ignore scheduling errors */
-      })
+      } catch {
+        // Ignore scheduling errors; the session can still finish.
+      }
+    })()
     pendingRef.current.push(pending)
   }, [])
 

@@ -9,10 +9,10 @@ const REPO_ROOT = path.resolve(__dirname, '..')
 const FRONTEND_PORT = process.env.FRONTEND_PORT || '5174'
 
 /**
- * E2E must never touch the real app DB, so it runs against a separate test DB
- * (a prefixed file inside backend/data, which is gitignored). The server is
- * booted by a portable Node launcher (launch-servers.mjs) that resets that DB
- * with fs and spawns backend + frontend on dedicated ports.
+ * E2E must never touch the real app DB, so it runs against a throwaway SQLite
+ * file in the OS temp directory. The server is booted by a portable Node launcher
+ * (launch-servers.mjs) that resets that DB with fs and spawns backend + frontend
+ * on dedicated ports.
  */
 const command = 'node e2e/launch-servers.mjs'
 

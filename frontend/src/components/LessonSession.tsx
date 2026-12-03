@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { completeLesson, startLesson } from '../api'
+import { store } from '../store'
 import { formatDuration } from '../format'
 import { expandSteps } from '../session'
 import LessonCard from './LessonCard'
@@ -42,7 +42,7 @@ export default function LessonSession({ dataset, autoplay, onDone, onReview }: L
     setFinishing(true)
 
     let learned = lessonIds.length
-    const result = await completeLesson(lessonIds).catch(() => null)
+    const result = await store.completeLesson(lessonIds).catch(() => null)
     if (result) {
       learned = result.learned
     }
@@ -60,8 +60,8 @@ export default function LessonSession({ dataset, autoplay, onDone, onReview }: L
 
       let items: Card[] = []
       try {
-        items = (await startLesson(dataset)).items
-      } catch (_) {
+        items = (await store.startLesson(dataset)).items
+      } catch {
         if (!cancelled) {
           onDone()
         }

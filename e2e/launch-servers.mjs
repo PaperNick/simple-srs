@@ -18,7 +18,7 @@ const ROOT = path.resolve(currentDir, '..')
 
 /**
  ** E2E is fully self-contained: the backend reads its dataset registry, dataset
- ** files and audio from a small fixture under e2e/data (not backend/data), and
+ ** files and audio from a small fixture under e2e/data (not the repo data/), and
  ** writes to a throwaway DB in the OS temp dir. This keeps the suite independent
  ** of the real app data.
  */
@@ -48,7 +48,9 @@ function resetTestDatabase() {
  * @returns {import('node:child_process').ChildProcess} The spawned process.
  */
 function launch(project) {
-  return spawn('npm', ['--prefix', path.join(ROOT, project), 'run', 'dev'], {
+  // Web is the default app mode, but the e2e suite exercises the server API.
+  const script = project === 'frontend' ? 'dev:server' : 'dev'
+  return spawn('npm', ['--prefix', path.join(ROOT, project), 'run', script], {
     env,
     cwd: ROOT,
     stdio: 'inherit',
@@ -92,6 +94,7 @@ const env = {
   ...process.env,
   DATA_DIR,
   SIMPLE_SRS_DB: TEST_DB,
+  APP_MODE: 'server', // web is the app default; e2e runs the SQLite/API mode
   BACKEND_PORT, // backend listens on this; frontend proxies to it
   FRONTEND_PORT, // frontend vite dev server port
   // Pin the shortcut keys to their defaults. .env.local overrides those and process env wins over .env files in Vite

@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
-import { reviewAnswer } from '../api'
+import { store } from '../store'
 import { playItemAudio, useAutoplay } from '../audio'
 import { SHORTCUTS, isShortcut } from '../shortcuts'
 import AnswerInput from './AnswerInput'
@@ -60,13 +60,13 @@ const ReviewCard = forwardRef<ReviewCardHandle, ReviewCardProps>(function Review
       return
     }
     try {
-      const response = await reviewAnswer(item.id, value, item.question_type)
+      const response = await store.reviewAnswer(item.id, value, item.question_type)
       setResult({
         correct: response.correct,
         expected: response.expected || expected(item),
         item: response.item,
       })
-    } catch (_) {
+    } catch {
       setResult({ correct: false, expected: expected(item), item })
     }
     setPhase('result')
@@ -80,13 +80,13 @@ const ReviewCard = forwardRef<ReviewCardHandle, ReviewCardProps>(function Review
 
   const gradeSelf = async (recalled: boolean) => {
     try {
-      const response = await reviewAnswer(item.id, '', 'self-grade', recalled)
+      const response = await store.reviewAnswer(item.id, '', 'self-grade', recalled)
       setResult({
         correct: response.correct,
         expected: response.expected || expected(item),
         item: response.item,
       })
-    } catch (_) {
+    } catch {
       setResult({ correct: recalled, expected: '', item })
     }
     setPhase('result')

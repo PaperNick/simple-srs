@@ -4,7 +4,7 @@ import Dashboard from './components/Dashboard'
 import Session from './components/Session'
 import Practice from './components/Practice'
 import SettingsModal from './components/SettingsModal'
-import { getDatasets } from './api'
+import { store } from './store'
 import type { DatasetSummary, SessionMode, Theme } from '@shared/types'
 
 type View = 'dashboard' | 'session' | 'practice'
@@ -85,10 +85,10 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const { datasets } = await getDatasets()
+      const { datasets } = await store.getDatasets()
       setDatasets(datasets)
-    } catch (error) {
-      setError((error as Error).message)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
     }
   }, [])
 
