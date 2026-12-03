@@ -25,6 +25,22 @@ const SRS: DatasetConfig = {
   type: 'vocabulary',
 }
 
+const CUSTOM: DatasetConfig = {
+  id: 'custom-srs',
+  name: 'Custom SRS',
+  language: 'ko',
+  file: 'korean/custom.json',
+  mode: 'srs',
+  type: 'vocabulary',
+  srs: {
+    stages: [
+      { name: 'Hangul 1', interval: '1h', category: 'apprentice' },
+      { name: 'Hangul 2', interval: '2h', category: 'guru' },
+    ],
+    labels: { burned: 'Done' },
+  },
+}
+
 const DECKS: Record<string, DatasetItem[]> = {
   hangul: [
     { type: 'character', characters: 'ㄱ', readings: ['g', 'k'], level: 1, audio: null },
@@ -48,11 +64,21 @@ const DECKS: Record<string, DatasetItem[]> = {
       audio: null,
     },
   ],
+  'custom-srs': [
+    {
+      type: 'vocabulary',
+      characters: '가',
+      readings: ['ga'],
+      meanings: ['go'],
+      level: 1,
+      audio: null,
+    },
+  ],
 }
 
 class MemorySource implements DatasetSource {
   async list(): Promise<DatasetConfig[]> {
-    return [PRACTICE, SRS]
+    return [PRACTICE, SRS, CUSTOM]
   }
 
   async items(dataset: DatasetConfig): Promise<DatasetItem[]> {
@@ -81,6 +107,7 @@ describe('LocalStore', () => {
     expect(datasets.map(dataset => [dataset.id, dataset.total])).toEqual([
       ['hangul', 2],
       ['korean-words', 2],
+      ['custom-srs', 1],
     ])
     expect(datasets.find(dataset => dataset.id === 'korean-words')).toMatchObject({
       new: 2,
@@ -119,6 +146,33 @@ describe('LocalStore', () => {
     expect(after.datasets.find(dataset => dataset.id === SRS.id)).toMatchObject({
       learning: 2,
       due: 1,
+    })
+  })
+
+  it('uses a custom SRS ladder from the dataset config', async () => {
+    storage = newStorage()
+    const store = new LocalStore(storage, new MemorySource(), () => NOW)
+
+    const lesson = await store.startLesson(CUSTOM.id)
+    await store.completeLesson(lesson.items.map(item => item.id))
+
+    const review = await store.startReview(CUSTOM.id)
+    const answer = await store.reviewAnswer(review.due[0].id, 'ga', 'reading')
+    expect(answer.item).toMatchObject({ srs_stage: 0, stage_name: 'Hangul 1' })
+
+    const advanced = await store.reviewSchedule(review.due[0].id, true)
+    expect(advanced.item).toMatchObject({ srs_stage: 1, stage_name: 'Hangul 2' })
+
+    const burned = await store.reviewSchedule(review.due[0].id, true)
+    expect(burned.item).toMatchObject({ srs_stage: 2, stage_name: 'Done', burned: true })
+
+    const { datasets } = await store.getDatasets()
+    expect(datasets.find(dataset => dataset.id === CUSTOM.id)).toMatchObject({
+      burned: 1,
+      stages: [
+        { stage: 0, name: 'Hangul 1', count: 0, category: 'apprentice' },
+        { stage: 1, name: 'Hangul 2', count: 0, category: 'guru' },
+      ],
     })
   })
 

@@ -167,8 +167,16 @@ describe('IndexedDbStorage', () => {
     await storage.insertItem(item('korean', 'future', { srs_stage: 1, available_at: 200 }))
     await storage.insertItem(item('korean', 'burned', { srs_stage: 3 }))
     await storage.insertItem(item('japanese', 'other', { srs_stage: 0, available_at: 10 }))
+    // Stale item above the current ladder must not count as due.
+    await storage.insertItem(item('japanese', 'stale', { srs_stage: 5, available_at: 10 }))
 
-    const stats = await storage.datasetStatistics(100, 3)
+    const stats = await storage.datasetStatistics(
+      100,
+      new Map([
+        ['korean', 3],
+        ['japanese', 2],
+      ])
+    )
     const korean = stats.find(entry => entry.dataset === 'korean')
     expect(korean).toBeDefined()
     expect(korean?.total).toBe(4)
@@ -176,6 +184,13 @@ describe('IndexedDbStorage', () => {
     expect(korean?.burned).toBe(1)
     expect(korean?.due).toBe(1)
     expect(korean?.stageCounts).toEqual([1, 1, 0])
+
+    const japanese = stats.find(entry => entry.dataset === 'japanese')
+    expect(japanese).toBeDefined()
+    expect(japanese?.total).toBe(2)
+    expect(japanese?.burned).toBe(0)
+    expect(japanese?.due).toBe(1)
+    expect(japanese?.stageCounts).toEqual([1, 0])
   })
 
   it('replaces a dataset atomically and leaves other datasets alone', async () => {

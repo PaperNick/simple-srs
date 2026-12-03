@@ -75,10 +75,11 @@ export class LocalStore implements Store {
         result.correct,
         item.srs_stage
       )
+      const config = await service.srsConfigFor(item.dataset)
       return {
         correct: result.correct,
         expected: result.expectedDisplay,
-        item: toReviewItem(item),
+        item: toReviewItem(item, config),
       }
     })
   }
@@ -86,9 +87,10 @@ export class LocalStore implements Store {
   reviewSchedule(itemId: number, correct: boolean): Promise<ReviewScheduleResponse> {
     return this.withService(async service => {
       const item = await this.requireItem(service, itemId)
+      const config = await service.srsConfigFor(item.dataset)
       const schedule = await service.scheduleAfterAnswer(item, correct)
       return {
-        item: toReviewItem(item, schedule.stage, schedule.stageName, schedule.burned),
+        item: toReviewItem(item, config, schedule),
       }
     })
   }

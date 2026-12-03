@@ -61,7 +61,6 @@ export interface DatasetStatistics {
   newCount: number
   burned: number
   due: number
-  /** Counts indexed by SRS stage, from 0 up to the burned stage. */
   stageCounts: number[]
 }
 
@@ -78,7 +77,10 @@ export interface Storage {
   listItems(dataset?: string, options?: ListOptions): Promise<StoredItem[]>
   dueItems(dataset: string, now: number, burnedStage: number, limit: number): Promise<StoredItem[]>
   newItems(dataset: string, limit: number): Promise<StoredItem[]>
-  datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]>
+  datasetStatistics(
+    now: number,
+    burnedStages: ReadonlyMap<string, number>
+  ): Promise<DatasetStatistics[]>
   getItem(id: number): Promise<StoredItem | undefined>
   insertItem(item: NewItem): Promise<number>
   insertItems(items: NewItem[]): Promise<number>

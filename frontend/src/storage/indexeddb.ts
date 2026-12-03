@@ -24,6 +24,7 @@ const REVIEWS = 'reviews'
 const DATASET_INDEX = 'dataset'
 const DATASET_ID_INDEX = 'dataset_id'
 const DATASET_AVAILABLE_INDEX = 'dataset_available_at'
+const DATASET_STAGE_AVAILABLE_INDEX = 'dataset_srs_stage_available_at'
 const DATASET_STAGE_LEVEL_INDEX = 'dataset_srs_stage_level'
 const REVIEW_ITEM_INDEX = 'item_id'
 
@@ -278,8 +279,10 @@ export class IndexedDbStorage implements Storage {
     )
   }
 
-  async datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]> {
-    const stageLimit = burnedStageLimit(burnedStage)
+  async datasetStatistics(
+    now: number,
+    burnedStages: ReadonlyMap<string, number>
+  ): Promise<DatasetStatistics[]> {
     const byDataset = new Map<string, DatasetStatistics>()
 
     // Key-only scan: aggregate stage counts without cloning every item.
@@ -292,6 +295,12 @@ export class IndexedDbStorage implements Storage {
           }
           const [dataset, stage] = key
           if (typeof dataset !== 'string' || typeof stage !== 'number') {
+            return
+          }
+
+          // Skip orphaned items whose dataset is no longer registered.
+          const stageLimit = burnedStages.get(dataset)
+          if (stageLimit === undefined) {
             return
           }
 
@@ -325,19 +334,34 @@ export class IndexedDbStorage implements Storage {
       return []
     }
 
-    // Due count is time-dependent, so query the due index per dataset.
-    // Only reviewable stages have a non-null available_at.
+    // Due count is time-dependent, so count each reviewable stage (0..burned-1)
+    // with an available_at at or before now. Counting per stage keeps future
+    // reviews and out-of-range stages (e.g. stale data after a ladder change)
+    // out of the total.
     await this.withTransaction('readonly', ITEMS, async transaction => {
-      const dueIndex = transaction.objectStore(ITEMS).index(DATASET_AVAILABLE_INDEX)
-      await Promise.all(
-        entries.map(async entry => {
-          entry.due = await requestDone(
+      const dueIndex = transaction.objectStore(ITEMS).index(DATASET_STAGE_AVAILABLE_INDEX)
+      const dueCounts = entries.map(entry => {
+        const stageLimit = burnedStages.get(entry.dataset)
+        if (stageLimit === undefined) {
+          return Promise.resolve(0)
+        }
+        // Issue every count before awaiting so the transaction stays active.
+        const requests = Array.from({ length: stageLimit }, (_, stage) =>
+          requestDone(
             dueIndex.count(
-              IDBKeyRange.bound([entry.dataset, Number.NEGATIVE_INFINITY], [entry.dataset, now])
+              IDBKeyRange.bound(
+                [entry.dataset, stage, Number.NEGATIVE_INFINITY],
+                [entry.dataset, stage, now]
+              )
             )
           )
-        })
-      )
+        )
+        return Promise.all(requests).then(counts => counts.reduce((sum, count) => sum + count, 0))
+      })
+      const counts = await Promise.all(dueCounts)
+      entries.forEach((entry, index) => {
+        entry.due = counts[index]
+      })
     })
 
     return entries
@@ -513,6 +537,7 @@ export class IndexedDbStorage implements Storage {
           items.createIndex(DATASET_INDEX, 'dataset')
           items.createIndex(DATASET_ID_INDEX, ['dataset', 'id'])
           items.createIndex(DATASET_AVAILABLE_INDEX, ['dataset', 'available_at'])
+          items.createIndex(DATASET_STAGE_AVAILABLE_INDEX, ['dataset', 'srs_stage', 'available_at'])
           items.createIndex(DATASET_STAGE_LEVEL_INDEX, ['dataset', 'srs_stage', 'level'])
         }
         if (!db.objectStoreNames.contains(REVIEWS)) {

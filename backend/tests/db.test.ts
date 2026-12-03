@@ -5,11 +5,12 @@ import path from 'node:path'
 import os from 'node:os'
 import type { DatasetConfig, DatasetSummary, ItemType } from '@shared/types'
 import * as grading from '../../shared/domain/grading'
-import { BURNED_STAGE } from '../../shared/domain/srs'
+import { DEFAULT_SRS_CONFIG, burnedStage } from '../../shared/domain/srs'
 import { FsDatasetSource } from '../src/datasets/fs-source'
 import { SqliteStorage } from '../src/storage/sqlite'
 import { SrsService } from '../../shared/service/srs-service'
 
+const BURNED_STAGE = burnedStage(DEFAULT_SRS_CONFIG)
 const TMP_DB = path.join(os.tmpdir(), `srs-db-${process.pid}-${Date.now()}.sqlite`)
 const DATA_DIR = path.join(import.meta.dirname, '..', '..', 'data')
 const TEST_DATASET = 'test-words'

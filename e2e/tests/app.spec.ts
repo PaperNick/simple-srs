@@ -37,7 +37,6 @@ async function finishPractice(page: Page): Promise<void> {
 }
 
 interface CompleteLessonOptions {
-  /** Leave the lesson overview open instead of returning to the dashboard. */
   dismiss?: boolean
 }
 

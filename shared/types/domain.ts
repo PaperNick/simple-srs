@@ -25,17 +25,40 @@ export type SessionMode = 'lesson' | 'review'
 /** The UI colour theme. */
 export type Theme = 'dark' | 'light' | 'system'
 
+/** Colour grouping for an SRS stage in the dashboard. */
+export type SrsStageCategory = 'apprentice' | 'guru' | 'master'
+
+/** One stage as declared in a dataset's `srs.stages` array. */
+export interface SrsStageConfig {
+  name: string
+  interval: string
+  category?: SrsStageCategory
+}
+
+/** Optional per-dataset SRS configuration; omitted datasets use the app default. */
+export interface DatasetSrsConfig {
+  stages: SrsStageConfig[]
+  lapse?: {
+    resetTo?: number
+    delay?: string
+  }
+  labels?: {
+    new?: string
+    burned?: string
+  }
+}
+
 /** A single entry in `data/datasets.json` (one deck). */
 export interface DatasetConfig {
   id: string
   name: string
-  /** ISO 639-1 language code, e.g. "ko" */
   language: string
   file: string
   mode: DatasetMode
   type: ItemType
   badge?: string
   description?: string
+  srs?: DatasetSrsConfig
 }
 
 /** A single item as declared in a dataset JSON file (`data/<file>.json`). */
@@ -48,10 +71,11 @@ export interface DatasetItem {
   audio: string | null
 }
 
-/** One rung of the SRS ladder. */
+/** One resolved rung of the SRS ladder; `interval` is milliseconds. */
 export interface SrsStage {
   name: string
   interval: number
+  category?: SrsStageCategory
 }
 
 /** A per-stage count in the dashboard breakdown. */
@@ -59,6 +83,7 @@ export interface StageSummary {
   stage: number
   name: string
   count: number
+  category?: SrsStageCategory
 }
 
 /** A dataset summary as returned by `/api/datasets` and `/api/stats`. */

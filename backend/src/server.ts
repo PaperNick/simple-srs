@@ -192,10 +192,11 @@ app.post('/api/review/answer', async (req, res) => {
     item.srs_stage
   )
 
+  const config = await service.srsConfigFor(item.dataset)
   const response: ReviewAnswerResponse = {
     correct: result.correct,
     expected: result.expectedDisplay,
-    item: toReviewItem(item),
+    item: toReviewItem(item, config),
   }
   res.json(response)
 })
@@ -214,9 +215,10 @@ app.post('/api/review/schedule', async (req, res) => {
     res.status(400).json({ error: 'correct is required' })
     return
   }
+  const config = await service.srsConfigFor(item.dataset)
   const schedule = await service.scheduleAfterAnswer(item, correct)
   const response: ReviewScheduleResponse = {
-    item: toReviewItem(item, schedule.stage, schedule.stageName, schedule.burned),
+    item: toReviewItem(item, config, schedule),
   }
   res.json(response)
 })

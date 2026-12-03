@@ -1,5 +1,5 @@
 import { AlarmClock, BookOpen, PenLine, Sparkles } from 'lucide-react'
-import type { DatasetSummary } from '@shared/types'
+import type { DatasetSummary, StageSummary } from '@shared/types'
 
 interface DashboardProps {
   datasets: DatasetSummary[] | null
@@ -9,14 +9,8 @@ interface DashboardProps {
 }
 
 /** Return the CSS class used to colour an SRS stage row. */
-function stageClass(stage: number): string {
-  if (stage >= 6) {
-    return 'master'
-  }
-  if (stage >= 4) {
-    return 'guru'
-  }
-  return 'apprentice'
+function stageClass(category: StageSummary['category']): string {
+  return category ?? 'apprentice'
 }
 
 /**
@@ -124,7 +118,7 @@ export default function Dashboard({ datasets, onPractice, onLesson, onReview }: 
                 <h2>SRS Stages</h2>
                 <div className="stage-list">
                   {(dataset.stages ?? []).map(stage => (
-                    <div key={stage.stage} className={`stage-row ${stageClass(stage.stage)}`}>
+                    <div key={stage.stage} className={`stage-row ${stageClass(stage.category)}`}>
                       <span className="dot" />
                       <span className="name">{stage.name}</span>
                       <span className="cnt">{stage.count}</span>

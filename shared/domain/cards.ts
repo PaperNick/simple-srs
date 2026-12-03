@@ -1,6 +1,7 @@
 import type { StoredItem } from '../storage/types'
-import type { Card, ReviewAnswerItem } from '../types'
-import { BURNED_STAGE, stageName } from './srs'
+import type { Card, ReviewAnswerItem, ScheduleResult } from '../types'
+import type { ResolvedSrsConfig } from './srs'
+import { burnedStage, stageName } from './srs'
 
 /** Map a persisted item to the public card shape used by the UI. */
 export function toCard(item: StoredItem): Card {
@@ -15,17 +16,17 @@ export function toCard(item: StoredItem): Card {
   }
 }
 
-/** Add review SRS state; defaults to the item's current stage. */
+/** Add review SRS state, optionally using a just-computed schedule. */
 export function toReviewItem(
   item: StoredItem,
-  stage = item.srs_stage,
-  name = stageName(stage),
-  burned = stage === BURNED_STAGE
+  config: ResolvedSrsConfig,
+  schedule?: Pick<ScheduleResult, 'stage' | 'stageName' | 'burned'>
 ): ReviewAnswerItem {
+  const stage = schedule?.stage ?? item.srs_stage
   return {
     ...toCard(item),
     srs_stage: stage,
-    stage_name: name,
-    burned,
+    stage_name: schedule?.stageName ?? stageName(config, stage),
+    burned: schedule?.burned ?? stage === burnedStage(config),
   }
 }

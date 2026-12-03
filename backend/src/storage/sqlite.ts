@@ -46,13 +46,11 @@ interface ReviewRow {
   answered_at: number
 }
 
-interface DatasetStatisticsRow {
+interface StageCountRow {
   dataset: string
+  srs_stage: number
   total: number
-  new_count: number
-  burned: number
   due: number
-  [key: string]: string | number
 }
 
 // Rows per multi-row INSERT; kept under SQLite's 32766 bound-parameter limit.
@@ -177,37 +175,57 @@ export class SqliteStorage implements Storage {
     return rows.map(toStoredItem)
   }
 
-  async datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]> {
-    const stageLimit = burnedStageLimit(burnedStage)
-    const stageColumns = Array.from(
-      { length: stageLimit },
-      (_, index) => `sum(case when srs_stage = ${index} then 1 else 0 end) AS stage_${index}`
-    ).join(', ')
-
+  async datasetStatistics(
+    now: number,
+    burnedStages: ReadonlyMap<string, number>
+  ): Promise<DatasetStatistics[]> {
     const rows = this.statement(
       `
       SELECT
         dataset,
+        srs_stage,
         count(*) AS total,
-        sum(case when srs_stage = -1 then 1 else 0 end) AS new_count,
-        sum(case when srs_stage = ${stageLimit} then 1 else 0 end) AS burned,
-        sum(case when srs_stage >= 0 AND srs_stage < ${stageLimit} AND available_at IS NOT NULL AND available_at <= ? then 1 else 0 end) AS due${stageColumns ? `,\n        ${stageColumns}` : ''}
+        sum(case when available_at IS NOT NULL AND available_at <= ? then 1 else 0 end) AS due
       FROM items
       WHERE dataset IS NOT NULL
-      GROUP BY dataset
+      GROUP BY dataset, srs_stage
     `
-    ).all(now) as DatasetStatisticsRow[]
+    ).all(now) as StageCountRow[]
 
-    return rows.map(row => ({
-      dataset: row.dataset,
-      total: Number(row.total),
-      newCount: Number(row.new_count),
-      burned: Number(row.burned),
-      due: Number(row.due),
-      stageCounts: Array.from({ length: stageLimit }, (_, index) =>
-        Number(row[`stage_${index}`] ?? 0)
-      ),
-    }))
+    const byDataset = new Map<string, DatasetStatistics>()
+    for (const row of rows) {
+      // Skip orphaned items whose dataset is no longer registered.
+      const stageLimit = burnedStages.get(row.dataset)
+      if (stageLimit === undefined) {
+        continue
+      }
+
+      let entry = byDataset.get(row.dataset)
+      if (!entry) {
+        entry = {
+          dataset: row.dataset,
+          total: 0,
+          newCount: 0,
+          burned: 0,
+          due: 0,
+          stageCounts: Array.from({ length: stageLimit }, () => 0),
+        }
+        byDataset.set(row.dataset, entry)
+      }
+
+      const count = Number(row.total)
+      entry.total += count
+      if (row.srs_stage === -1) {
+        entry.newCount += count
+      } else if (row.srs_stage === stageLimit) {
+        entry.burned += count
+      } else if (row.srs_stage >= 0 && row.srs_stage < stageLimit) {
+        entry.stageCounts[row.srs_stage] += count
+        entry.due += Number(row.due)
+      }
+    }
+
+    return [...byDataset.values()]
   }
 
   async getItem(id: number): Promise<StoredItem | undefined> {
