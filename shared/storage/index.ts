@@ -3,3 +3,4 @@
  * module, never on a concrete adapter.
  */
 export * from './types'
+export * from './limits'

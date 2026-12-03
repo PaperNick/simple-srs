@@ -1,9 +1,16 @@
 import Database from 'better-sqlite3'
 import type { ItemType, QuestionType } from '@shared/types'
+import {
+  burnedStageLimit,
+  normalizeAfterId,
+  normalizeLimit,
+  normalizeOffset,
+} from '@shared/storage'
 import type {
   DatasetStatistics,
   ItemPatch,
   ItemUpdate,
+  ListOptions,
   NewItem,
   NewReview,
   ReviewRecord,
@@ -31,6 +38,7 @@ interface ItemRow {
 interface ReviewRow {
   id: number
   item_id: number
+  dataset: string | null
   question_type: string
   input: string | null
   correct: number
@@ -86,12 +94,7 @@ export class SqliteStorage implements Storage {
         available_at INTEGER,
         created_at   INTEGER NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS idx_items_due ON items (available_at);
-      CREATE INDEX IF NOT EXISTS idx_items_stage ON items (srs_stage);
-      CREATE INDEX IF NOT EXISTS idx_items_type ON items (type);
       CREATE INDEX IF NOT EXISTS idx_items_dataset ON items (dataset);
-      CREATE INDEX IF NOT EXISTS idx_items_dataset_stage_due
-        ON items (dataset, srs_stage, available_at);
       CREATE INDEX IF NOT EXISTS idx_items_dataset_available
         ON items (dataset, available_at);
       CREATE INDEX IF NOT EXISTS idx_items_dataset_stage_level
@@ -100,6 +103,7 @@ export class SqliteStorage implements Storage {
       CREATE TABLE IF NOT EXISTS reviews (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
         item_id         INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        dataset         TEXT,
         question_type   TEXT    NOT NULL,
         input           TEXT,
         correct         INTEGER NOT NULL,
@@ -107,6 +111,7 @@ export class SqliteStorage implements Storage {
         answered_at     INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_reviews_item ON reviews (item_id);
+      CREATE INDEX IF NOT EXISTS idx_reviews_dataset ON reviews (dataset);
     `)
   }
 
@@ -124,13 +129,17 @@ export class SqliteStorage implements Storage {
     return row.n
   }
 
-  async listItems(dataset?: string): Promise<StoredItem[]> {
-    const rows = (
-      dataset
-        ? this.statement('SELECT * FROM items WHERE dataset = ? ORDER BY id ASC').all(dataset)
-        : this.statement('SELECT * FROM items ORDER BY id ASC').all()
-    ) as ItemRow[]
-    return rows.map(toStoredItem)
+  async listItems(dataset?: string, options?: ListOptions): Promise<StoredItem[]> {
+    const { offset = 0, limit } = options ?? {}
+    const afterId = normalizeAfterId(options?.afterId)
+
+    if (afterId !== undefined) {
+      return this.listItemsAfter(dataset, afterId, limit)
+    }
+    if (limit !== undefined || offset > 0) {
+      return this.listItemsPage(dataset, limit, offset)
+    }
+    return this.listItemsAll(dataset)
   }
 
   async dueItems(
@@ -253,11 +262,12 @@ export class SqliteStorage implements Storage {
   async insertReview(review: NewReview): Promise<void> {
     this.statement(
       `
-      INSERT INTO reviews (item_id, question_type, input, correct, srs_stage_after, answered_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO reviews (item_id, dataset, question_type, input, correct, srs_stage_after, answered_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `
     ).run(
       review.item_id,
+      review.dataset,
       review.question_type,
       review.input,
       review.correct ? 1 : 0,
@@ -305,10 +315,56 @@ export class SqliteStorage implements Storage {
     return inserted
   }
 
+  private listItemsAll(dataset?: string): StoredItem[] {
+    return dataset
+      ? this.queryItems('SELECT * FROM items WHERE dataset = ? ORDER BY id ASC', dataset)
+      : this.queryItems('SELECT * FROM items ORDER BY id ASC')
+  }
+
+  private listItemsAfter(
+    dataset: string | undefined,
+    afterId: number,
+    limit?: number
+  ): StoredItem[] {
+    const max = limit === undefined ? -1 : normalizeLimit(limit)
+    return dataset
+      ? this.queryItems(
+          'SELECT * FROM items WHERE dataset = ? AND id > ? ORDER BY id ASC LIMIT ?',
+          dataset,
+          afterId,
+          max
+        )
+      : this.queryItems('SELECT * FROM items WHERE id > ? ORDER BY id ASC LIMIT ?', afterId, max)
+  }
+
+  private listItemsPage(
+    dataset: string | undefined,
+    limit: number | undefined,
+    offset: number
+  ): StoredItem[] {
+    const max = limit === undefined ? -1 : normalizeLimit(limit)
+    const start = normalizeOffset(offset)
+    return dataset
+      ? this.queryItems(
+          'SELECT * FROM items WHERE dataset = ? ORDER BY id ASC LIMIT ? OFFSET ?',
+          dataset,
+          max,
+          start
+        )
+      : this.queryItems('SELECT * FROM items ORDER BY id ASC LIMIT ? OFFSET ?', max, start)
+  }
+
+  private queryItems(sql: string, ...params: unknown[]): StoredItem[] {
+    return (this.statement(sql).all(...params) as ItemRow[]).map(toStoredItem)
+  }
+
   private deleteDatasetSync(dataset: string): void {
+    // The item lookup also removes reviews written before dataset was stored.
     this.statement(
-      'DELETE FROM reviews WHERE item_id IN (SELECT id FROM items WHERE dataset = ?)'
-    ).run(dataset)
+      `DELETE FROM reviews
+       WHERE dataset = ?
+          OR item_id IN (SELECT id FROM items WHERE dataset = ?)`
+    ).run(dataset, dataset)
     this.statement('DELETE FROM items WHERE dataset = ?').run(dataset)
   }
 
@@ -329,18 +385,6 @@ export class SqliteStorage implements Storage {
       this.statement('UPDATE items SET available_at = ? WHERE id = ?').run(patch.available_at, id)
     }
   }
-}
-
-function burnedStageLimit(stage: number): number {
-  if (!Number.isInteger(stage) || stage < 1) {
-    throw new RangeError(`burnedStage must be a positive integer, got ${stage}`)
-  }
-  return stage
-}
-
-/** Negative or non-finite SQLite LIMIT values mean "no limit"; clamp them. */
-function normalizeLimit(limit: number): number {
-  return Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : 0
 }
 
 function itemParams(item: NewItem): unknown[] {
@@ -378,6 +422,7 @@ function toReviewRecord(row: ReviewRow): ReviewRecord {
   return {
     id: row.id,
     item_id: row.item_id,
+    dataset: row.dataset,
     question_type: row.question_type as QuestionType,
     input: row.input ?? '',
     correct: row.correct !== 0,

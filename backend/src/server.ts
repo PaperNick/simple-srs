@@ -2,8 +2,8 @@ import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
 import { open } from './db'
-import { grade, gradeCard } from '../../shared/domain/grading'
-import { BURNED_STAGE, stageName } from '../../shared/domain/srs'
+import { grade, gradeCard, toCard, toReviewItem } from '../../shared/domain'
+import { normalizeAfterId, normalizeLimit, normalizeOffset } from '../../shared/storage'
 import type { StoredItem } from '../../shared/storage/types'
 import type {
   Card,
@@ -52,17 +52,9 @@ interface VocabAddBody {
   dataset?: string
 }
 
-/** Shape a stored item into the public card metadata returned to the client. */
-function toCard(item: StoredItem): Card {
-  return {
-    id: item.id,
-    type: item.type,
-    level: item.level,
-    characters: item.characters,
-    readings: item.readings,
-    meanings: item.meanings,
-    audio: item.audio || null,
-  }
+/** Parse an optional numeric query parameter, leaving absent values undefined. */
+function queryNumber(value: unknown): number | undefined {
+  return value === undefined ? undefined : Number(value)
 }
 
 /**
@@ -103,7 +95,13 @@ app.get('/api/practice/items', async (req, res) => {
   if (!dataset) {
     return
   }
-  const body: ItemsResponse = { items: (await service.practiceItems(dataset)).map(toCard) }
+  const offset = normalizeOffset(queryNumber(req.query.offset))
+  const afterId = normalizeAfterId(queryNumber(req.query.afterId))
+  const rawLimit = queryNumber(req.query.limit)
+  const limit = rawLimit === undefined ? undefined : normalizeLimit(rawLimit)
+  const body: ItemsResponse = {
+    items: (await service.practiceItems(dataset, { afterId, offset, limit })).map(toCard),
+  }
   res.json(body)
 })
 
@@ -150,7 +148,7 @@ app.get('/api/lesson/start', async (req, res) => {
 app.post('/api/lesson/complete', async (req, res) => {
   const ids = ((req.body as { item_ids?: number[] }) || {}).item_ids || []
   const learnedCount = await service.learnItems(ids)
-  const body: LessonCompleteResponse = { learned: learnedCount, stats: await service.stats() }
+  const body: LessonCompleteResponse = { learned: learnedCount }
   res.json(body)
 })
 
@@ -187,7 +185,7 @@ app.post('/api/review/answer', async (req, res) => {
   // A self-grade card is graded by the client's accept/reject decision.
   const result: GradeResult = gradeCard(item, body.input ?? '', question_type, body.recalled)
   await service.recordReview(
-    item.id,
+    item,
     question_type,
     String(body.input || ''),
     result.correct,
@@ -197,12 +195,7 @@ app.post('/api/review/answer', async (req, res) => {
   const response: ReviewAnswerResponse = {
     correct: result.correct,
     expected: result.expectedDisplay,
-    item: {
-      ...toCard(item),
-      srs_stage: item.srs_stage,
-      stage_name: stageName(item.srs_stage),
-      burned: item.srs_stage === BURNED_STAGE,
-    },
+    item: toReviewItem(item),
   }
   res.json(response)
 })
@@ -223,12 +216,7 @@ app.post('/api/review/schedule', async (req, res) => {
   }
   const schedule = await service.scheduleAfterAnswer(item, correct)
   const response: ReviewScheduleResponse = {
-    item: {
-      ...toCard(item),
-      srs_stage: schedule.stage,
-      stage_name: schedule.stageName,
-      burned: schedule.burned,
-    },
+    item: toReviewItem(item, schedule.stage, schedule.stageName, schedule.burned),
   }
   res.json(response)
 })

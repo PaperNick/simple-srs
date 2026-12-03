@@ -187,6 +187,7 @@ describe('addVocab / replaceVocab / stats', () => {
     })
     await storage.insertReview({
       item_id: oldId,
+      dataset: TEST_DATASET,
       question_type: 'reading',
       input: 'gada',
       correct: true,

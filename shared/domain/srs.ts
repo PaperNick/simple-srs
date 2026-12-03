@@ -24,7 +24,13 @@ const RE_AGAIN_DELAY = 10 * 60 * 1000 // 10 min after a miss
 
 /** Human-readable name for a stage number. */
 function stageName(stage: number): string {
-  return stage === BURNED_STAGE ? 'Burned' : STAGES[stage].name
+  if (stage === BURNED_STAGE) {
+    return 'Burned'
+  }
+  if (stage === -1) {
+    return 'New'
+  }
+  return STAGES[stage]?.name ?? 'Unknown'
 }
 
 /**

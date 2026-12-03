@@ -8,7 +8,14 @@ import type {
   StageSummary,
 } from '../types'
 import type { DatasetSource } from '../datasets/types'
-import type { DatasetStatistics, ItemUpdate, NewItem, StoredItem, Storage } from '../storage/types'
+import type {
+  DatasetStatistics,
+  ItemUpdate,
+  ListOptions,
+  NewItem,
+  StoredItem,
+  Storage,
+} from '../storage/types'
 import { BURNED_STAGE, STAGES, nextSchedule } from '../domain/srs'
 
 export interface AddVocabOptions {
@@ -89,9 +96,9 @@ export class SrsService {
     return this.storage.newItems(dataset, limit)
   }
 
-  /** Every item in a dataset, in insertion order. */
-  async practiceItems(dataset: string): Promise<StoredItem[]> {
-    return this.storage.listItems(dataset)
+  /** Every item in a dataset, in insertion order, optionally paged. */
+  async practiceItems(dataset: string, options?: ListOptions): Promise<StoredItem[]> {
+    return this.storage.listItems(dataset, options)
   }
 
   async getItem(id: number): Promise<StoredItem | undefined> {
@@ -126,14 +133,15 @@ export class SrsService {
 
   /** Record a graded answer against an item. */
   async recordReview(
-    itemId: number,
+    item: Pick<StoredItem, 'id' | 'dataset'>,
     questionType: QuestionType,
     input: string,
     correct: boolean,
     stage: number
   ): Promise<void> {
     await this.storage.insertReview({
-      item_id: itemId,
+      item_id: item.id,
+      dataset: item.dataset,
       question_type: questionType,
       input,
       correct,

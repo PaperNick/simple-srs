@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { BURNED_STAGE, STAGES } from '../../shared/domain/srs'
+import { BURNED_STAGE, STAGES, stageName } from '../../shared/domain/srs'
 import type { DatasetSource } from '../../shared/datasets/types'
 import { SrsService } from '../../shared/service/srs-service'
 import { SqliteStorage } from '../src/storage/sqlite'
@@ -15,6 +15,17 @@ const EMPTY_SOURCE: DatasetSource = {
     return []
   },
 }
+
+describe('stageName', () => {
+  it('labels unlearned items without throwing', () => {
+    assert.equal(stageName(-1), 'New')
+  })
+
+  it('names learned and burned stages', () => {
+    assert.equal(stageName(0), 'Apprentice I')
+    assert.equal(stageName(BURNED_STAGE), 'Burned')
+  })
+})
 
 describe('scheduleAfterAnswer', () => {
   let storage: SqliteStorage

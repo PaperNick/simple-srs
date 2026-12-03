@@ -3,7 +3,7 @@
  *
  * These describe the JSON bodies exchanged between the backend and the frontend.
  * The backend builds them (in `server.ts`) and the frontend consumes them (in
- * `frontend/src/api.ts`), so a shape drift is a compile error on both sides.
+ * `frontend/src/store/http.ts`), so a shape drift is a compile error on both sides.
  */
 import type { Card, DatasetSummary } from './domain'
 
@@ -24,7 +24,6 @@ export interface VocabAddResponse {
 
 export interface LessonCompleteResponse {
   learned: number
-  stats: DatasetsResponse
 }
 
 export interface ReviewStartResponse {

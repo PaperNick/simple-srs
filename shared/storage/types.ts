@@ -27,6 +27,7 @@ export type NewItem = Omit<StoredItem, 'id'>
 export interface ReviewRecord {
   id: number
   item_id: number
+  dataset: string | null
   question_type: QuestionType
   input: string
   correct: boolean
@@ -36,6 +37,13 @@ export interface ReviewRecord {
 
 /** A review before it has been assigned an internal id. */
 export type NewReview = Omit<ReviewRecord, 'id'>
+
+/** Optional paging for list queries. */
+export interface ListOptions {
+  offset?: number
+  afterId?: number
+  limit?: number
+}
 
 /** Fields a caller may change after an item exists. */
 export type ItemPatch = Partial<Pick<StoredItem, 'srs_stage' | 'available_at'>>
@@ -67,7 +75,7 @@ export interface Storage {
   close(): Promise<void>
 
   countItems(dataset: string): Promise<number>
-  listItems(dataset?: string): Promise<StoredItem[]>
+  listItems(dataset?: string, options?: ListOptions): Promise<StoredItem[]>
   dueItems(dataset: string, now: number, burnedStage: number, limit: number): Promise<StoredItem[]>
   newItems(dataset: string, limit: number): Promise<StoredItem[]>
   datasetStatistics(now: number, burnedStage: number): Promise<DatasetStatistics[]>

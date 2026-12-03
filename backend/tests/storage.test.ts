@@ -49,6 +49,32 @@ describe('SqliteStorage', () => {
     )
   })
 
+  it('pages dataset items in insertion order', async () => {
+    await storage.insertItems([
+      item('korean', '가'),
+      item('korean', '나'),
+      item('korean', '다'),
+      item('korean', '라'),
+    ])
+
+    assert.deepEqual(
+      (await storage.listItems('korean', { offset: 1, limit: 2 })).map(row => row.characters),
+      ['나', '다']
+    )
+    assert.deepEqual(
+      (await storage.listItems('korean', { offset: 3 })).map(row => row.characters),
+      ['라']
+    )
+    const all = await storage.listItems('korean')
+    assert.deepEqual(
+      (await storage.listItems('korean', { afterId: all[1].id, limit: 2 })).map(
+        row => row.characters
+      ),
+      ['다', '라']
+    )
+    assert.deepEqual(await storage.listItems('korean', { limit: 0 }), [])
+  })
+
   it('updates stage and available_at, including null available_at', async () => {
     const id = await storage.insertItem(item('korean', '가'))
     await storage.updateItem(id, { srs_stage: 2, available_at: 123 })
@@ -132,6 +158,7 @@ describe('SqliteStorage', () => {
     const otherId = await storage.insertItem(item('japanese', 'other'))
     await storage.insertReview({
       item_id: oldId,
+      dataset: 'korean',
       question_type: 'reading',
       input: 'ga',
       correct: true,
@@ -164,6 +191,7 @@ describe('SqliteStorage', () => {
     const id = await storage.insertItem(item('korean', '가'))
     await storage.insertReview({
       item_id: id,
+      dataset: 'korean',
       question_type: 'reading',
       input: 'ga',
       correct: true,
@@ -180,6 +208,7 @@ describe('SqliteStorage', () => {
     const japanese = await storage.insertItem(item('japanese', 'あ'))
     await storage.insertReview({
       item_id: korean,
+      dataset: 'korean',
       question_type: 'reading',
       input: 'ga',
       correct: true,
